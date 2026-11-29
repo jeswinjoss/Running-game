@@ -1,4 +1,4 @@
-# Temple Runner v4.0.0
+# Temple Runner v4.1.0
 
 Endless jungle-temple runner built with three.js + Vite.
 
@@ -15,3 +15,16 @@ npm run build    # production build in dist/
 - `src/core/Game.js` – game loop, scoring, combo, power-ups, adaptive resolution.
 - `src/world/*` – instanced track, sky / day-night cycle, spawner.
 - `src/main.js` + `index.html` + `src/style.css` – HUD, gear drawer, screens.
+
+## Music
+The score is generated live with WebAudio (`src/core/Music.js`), so there is nothing to download.
+To use your own track instead: put an mp3/ogg in `public/audio/` and set `MUSIC.file = 'audio/theme.mp3'` in
+`src/core/constants.js`. It will loop, pause with the game, and respect the Music toggle.
+Browsers block audio until the first tap/click, so the music starts on the first interaction.
+
+## Characters
+Add or change runners in `src/core/characters.js`. `gear` picks the accessory set
+(`explorer | ranger | scout | relic`); new gear sets are small methods in `src/entities/Character.js`.
+
+## Saving
+`src/core/store.js` keeps one localStorage key, reads it once and batches writes.

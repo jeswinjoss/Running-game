@@ -75,7 +75,7 @@
         <button class="icon-btn" id="drawerClose" aria-label="Close menu"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
 
-      <div class="drawer-body">
+      <div class="drawer-body" id="drawerBody">
         <nav class="dview active" id="view-menu">
           <button class="menu-row" data-view="characters"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span>Characters</span><i></i></button>
           <button class="menu-row" data-view="leaderboard"><svg viewBox="0 0 24 24"><path d="M7 21V10M12 21V3M17 21v-7"/></svg><span>Leaderboard</span><i></i></button>
@@ -120,6 +120,7 @@
         </div>
 
         <div class="dview" id="view-settings">
+          <label class="setting"><span>Music</span><input type="checkbox" id="setMusic"><b class="switch"></b></label>
           <label class="setting"><span>Sound effects</span><input type="checkbox" id="setSound"><b class="switch"></b></label>
           <label class="setting"><span>Vibration</span><input type="checkbox" id="setHaptics"><b class="switch"></b></label>
           <label class="setting"><span>Show FPS</span><input type="checkbox" id="setFps"><b class="switch"></b></label>
