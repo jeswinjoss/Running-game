@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f1d14" />
+  <title>Temple Runner</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud" aria-live="polite">
+    <span id="fps">-- fps</span>
+  </div>
+
+  <div id="start" class="screen">
+    <h1>Temple Runner</h1>
+    <p class="hint">Tap or press Space to run</p>
+    <p class="controls">
+      <span>&larr; &rarr; change lane</span>
+      <span>&uarr; jump</span>
+      <span>&darr; slide</span>
+    </p>
+    <p class="controls touch">Swipe in any direction on mobile</p>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
