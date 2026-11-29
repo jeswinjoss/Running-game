@@ -10,7 +10,13 @@
 <body>
   <canvas id="game"></canvas>
 
-  <div id="hud" aria-live="polite">
+  <div id="hud" class="hidden" aria-live="polite">
+    <div class="hud-row">
+      <div class="stat"><span class="label">Score</span><span id="score">0</span></div>
+      <div class="stat"><span class="label">Coins</span><span id="coins">0</span></div>
+      <div class="stat"><span class="label">Distance</span><span id="distance">0m</span></div>
+    </div>
+    <button id="pauseBtn" aria-label="Pause">&#10074;&#10074;</button>
     <span id="fps">-- fps</span>
   </div>
 
@@ -23,6 +29,22 @@
       <span>&darr; slide</span>
     </p>
     <p class="controls touch">Swipe in any direction on mobile</p>
+  </div>
+
+  <div id="pause" class="screen hidden">
+    <h1>Paused</h1>
+    <button class="btn" id="resumeBtn">Resume</button>
+    <button class="btn ghost" id="restartFromPauseBtn">Restart</button>
+  </div>
+
+  <div id="gameover" class="screen hidden">
+    <h1>Run over</h1>
+    <p class="hint" id="finalScore">Score: 0</p>
+    <p class="controls">
+      <span id="finalDistance">Distance: 0m</span>
+      <span id="finalCoins">Coins: 0</span>
+    </p>
+    <button class="btn" id="restartBtn">Run again</button>
   </div>
 
   <script type="module" src="/src/main.js"></script>
