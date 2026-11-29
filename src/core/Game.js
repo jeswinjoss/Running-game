@@ -32,6 +32,7 @@ export class Game {
     this.env = new Environment(this.scene);
     this.spawner = new Spawner(this.scene, this.env.shared);
     this.player = new Player();
+    this.characterName = 'Explorer';
     this.scene.add(this.player.group);
     this.cameraRig = new CameraRig(this.camera);
 
@@ -56,11 +57,22 @@ export class Game {
     this._loop = this._loop.bind(this);
   }
 
+  setCharacter(character) {
+    this.characterName = character.name;
+    this.player.setSkin(character.colors);
+  }
+
   start() {
     if (this.state === 'running') return;
     if (this.state === 'gameover' || this.state === 'ready') this._reset();
     this.state = 'running';
     this.player.start();
+  }
+
+  /** Abandon the current run (used by "back to menu") without counting it as a loss. */
+  quitToMenu() {
+    this.state = 'ready';
+    this._reset();
   }
 
   togglePause() {
