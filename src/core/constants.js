@@ -58,3 +58,13 @@ export const COMBO = {
 export const MILESTONE_STEP = 250;   // metres between milestone bonuses
 export const PHASE_LENGTH = 1600;    // metres for one full day -> night -> day cycle
 export const APP_STORAGE_PREFIX = 'temple-runner';
+
+/**
+ * Background music.
+ *  file: null  -> built-in generative score (no download, reacts to the game)
+ *  file: 'audio/theme.mp3' -> loops your own track instead; put the file in /public/audio/
+ */
+export const MUSIC = {
+  file: null,
+  volume: 0.55,
+};

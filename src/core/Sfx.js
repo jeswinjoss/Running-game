@@ -9,7 +9,6 @@ export class Sfx {
 
   /** Must be called from a user gesture at least once (Play button does this). */
   unlock() {
-    if (!this.enabled) return false;
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return false;

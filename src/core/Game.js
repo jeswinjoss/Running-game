@@ -3,6 +3,7 @@ import { Input } from './Input.js';
 import { CameraRig } from './CameraRig.js';
 import { LobbyScene } from './LobbyScene.js';
 import { Sfx } from './Sfx.js';
+import { renderCharacterThumbs } from './Thumbnails.js';
 import { Player } from '../entities/Player.js';
 import { ParticleSystem } from '../entities/Particles.js';
 import { POWERUP_KINDS } from '../entities/Powerups.js';
@@ -108,6 +109,13 @@ export class Game {
     this._applyPixelRatio();
   }
 
+  /** Render a portrait per character (used by the Characters menu). Also pre-compiles the character shaders. */
+  renderCharacterThumbs(characters) {
+    const canvases = renderCharacterThumbs(this.renderer, characters);
+    this._applyPixelRatio();      // thumbnails resized the canvas: put it back
+    return canvases;
+  }
+
   showFps(on) { if (this.fpsEl) this.fpsEl.hidden = !on; }
 
   /** Begin a fresh run (also used by Restart / Run again, from any state). */
@@ -127,7 +135,7 @@ export class Game {
   }
 
   togglePause() {
-    if (this.state === 'running') { this.state = 'paused'; this._emit('pause'); }
+    if (this.state === 'running') { this.state = 'paused'; this._frozenDrawn = false; this._emit('pause'); }
     else if (this.state === 'paused') { this.state = 'running'; this.clock.getDelta(); this._emit('resume'); }
   }
 
@@ -247,6 +255,7 @@ export class Game {
     this.cameraRig.shake(1);
     this.cameraRig.kick(-3);
     this.sfx.crash();
+    this._evt('crash');
   }
 
   _onResize() {
@@ -257,6 +266,7 @@ export class Game {
     this.cameraRig.baseFov = w / h < 0.8 ? 78 : 62;
     this.camera.updateProjectionMatrix();
     this.lobby.resize(w, h);
+    this._frozenDrawn = false;
   }
 
   _applyPixelRatio() {
@@ -303,7 +313,13 @@ export class Game {
       return;
     }
 
-    if (this.state !== 'paused') this._step(dt);
+    if (this.state === 'paused') {
+      // nothing moves while paused: draw the frozen frame once (again after a resize) instead of 60x a second
+      if (this._frozenDrawn) return;
+      this._frozenDrawn = true;
+    } else {
+      this._step(dt);
+    }
     this.renderer.render(this.scene, this.camera);
   }
 

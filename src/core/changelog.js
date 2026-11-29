@@ -8,6 +8,19 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.1.0',
+    date: '2026-11-29',
+    title: 'Music & four distinct runners',
+    items: [
+      { tag: 'new', text: 'Background music: a calm score in the lobby that turns into a driving beat when you run, and speeds up as you do. Toggle it in Settings.' },
+      { tag: 'new', text: 'Every runner now has their own look: Explorer (fedora, bedroll, scarf), Ranger (hood, quiver, mantle), Scout (cap, goggles, satchel) and Relic hunter (pith helmet, gold pauldrons, amulet, cape).' },
+      { tag: 'new', text: 'The Characters menu shows a portrait of each runner instead of colour swatches.' },
+      { tag: 'better', text: 'Progress is saved with a single batched write instead of several, and old saves are migrated automatically.' },
+      { tag: 'better', text: 'Smoother pause screen and less per-frame work for particles and animation.' },
+      { tag: 'fixed', text: 'Sound effects can now be switched back on without reloading the page.' },
+    ],
+  },
+  {
     version: '4.0.0',
     date: '2026-11-29',
     title: 'The glow-up update',

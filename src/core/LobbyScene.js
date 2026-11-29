@@ -24,6 +24,7 @@ export class LobbyScene {
     this._owned = [];
     this.time = 0;
     this.active = false;
+    this._ctx = { speed: 1, lateral: 0, vy: 0 };
 
     this.pointer = { x: 0, y: 0 };      // raw, -1..1
     this._ptr = { x: 0, y: 0 };         // smoothed
@@ -470,7 +471,8 @@ export class LobbyScene {
     }
     this.avatarRoot.rotation.y = yaw;
     this.avatar.setLook(this._ptr.x * 0.9, this._ptr.y * 0.8);
-    this.avatar.update(dt, { speed: this.introActive ? 1.35 : 1 });
+    this._ctx.speed = this.introActive ? 1.35 : 1;
+    this.avatar.update(dt, this._ctx);
 
     // rune ring + glow lights react to the avatar's celebrations
     this.ringPulse = Math.max(0, this.ringPulse - dt * 1.6);

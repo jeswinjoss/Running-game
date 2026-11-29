@@ -1,8 +1,3 @@
-import { APP_STORAGE_PREFIX } from './constants.js';
-
-const KEY = `${APP_STORAGE_PREFIX}.profile.v1`;
-const LEGACY_CHARACTER_KEY = `${APP_STORAGE_PREFIX}.character`;
-
 const DEFAULTS = {
   character: 'explorer',
   wallet: 0,            // lifetime treasure (coins + goal rewards)
@@ -10,6 +5,7 @@ const DEFAULTS = {
   totalDistance: 0,
   totalCoins: 0,
   sound: true,
+  music: true,
   haptics: true,
   quality: 'auto',      // auto | high | low
   showFps: false,
@@ -18,36 +14,26 @@ const DEFAULTS = {
   goalsDone: [],
 };
 
-/** Small persistent profile. Every access is guarded: storage can be disabled (private mode). */
+/**
+ * Persistent player profile. Reads come from memory; every change just marks the shared store dirty
+ * (see store.js), which batches all writes into one.
+ */
 export class Profile {
-  constructor() {
-    this.data = { ...DEFAULTS, ...this._load() };
-    if (!this.data.character || this.data.character === DEFAULTS.character) {
-      try {
-        const legacy = localStorage.getItem(LEGACY_CHARACTER_KEY);
-        if (legacy) this.data.character = legacy;
-      } catch { /* ignore */ }
-    }
-  }
-
-  _load() {
-    try {
-      const raw = localStorage.getItem(KEY);
-      const parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === 'object' ? parsed : {};
-    } catch { return {}; }
+  constructor(store) {
+    this.store = store;
+    this.data = { ...DEFAULTS, ...store.data.profile };
+    store.data.profile = this.data;   // same object: edits are persisted automatically on the next flush
   }
 
   get(key) { return this.data[key]; }
 
   set(key, value) {
+    if (this.data[key] === value) return;   // no change, no write
     this.data[key] = value;
     this.save();
   }
 
-  save() {
-    try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* storage unavailable */ }
-  }
+  save() { this.store.touch(); }
 
   addRun({ coins, distance }) {
     this.data.runs += 1;
@@ -58,11 +44,9 @@ export class Profile {
   }
 
   reset() {
+    this.store.reset();
     this.data = { ...DEFAULTS };
-    try {
-      localStorage.removeItem(KEY);
-      localStorage.removeItem(LEGACY_CHARACTER_KEY);
-    } catch { /* ignore */ }
+    this.store.data.profile = this.data;
   }
 }
 
@@ -106,11 +90,15 @@ function pickGoals(day) {
 export class Goals {
   constructor(profile) {
     this.profile = profile;
-    this._rollover();
+    this.day = null;
+    this.list = [];
+    this.refresh();
   }
 
-  _rollover() {
+  /** Cheap: only rebuilds the goal list when the calendar day actually changed. */
+  refresh() {
     const day = todayKey();
+    if (day === this.day) return;
     this.day = day;
     this.list = pickGoals(day);
     if (this.profile.get('goalsDay') !== day) {
@@ -124,7 +112,7 @@ export class Goals {
 
   /** Evaluate a finished run. Returns the goals completed by it (and credits their rewards). */
   evaluate(stats) {
-    this._rollover();
+    this.refresh();
     const completed = [];
     for (const g of this.list) {
       if (this.isDone(g.id)) continue;

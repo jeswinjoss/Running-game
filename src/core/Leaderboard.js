@@ -1,26 +1,15 @@
-import { APP_STORAGE_PREFIX } from './constants.js';
-
-const KEY = `${APP_STORAGE_PREFIX}.scores.v1`;
 const MAX_ENTRIES = 5;
 
-/** Simple top-N local leaderboard. Runs client-side only; no server involved. */
+/** Simple top-N local leaderboard. Runs client-side only; persistence is handled by the shared store. */
 export class Leaderboard {
-  constructor() {
-    this.entries = this._load();
-  }
-
-  _load() {
-    try {
-      const raw = localStorage.getItem(KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
+  constructor(store) {
+    this.store = store;
+    this.entries = store.data.scores;   // lives in the shared, batched store
   }
 
   _save() {
-    try { localStorage.setItem(KEY, JSON.stringify(this.entries)); } catch { /* storage unavailable */ }
+    this.store.data.scores = this.entries;
+    this.store.touch();
   }
 
   /**
