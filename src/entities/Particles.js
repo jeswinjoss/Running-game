@@ -35,6 +35,7 @@ export class ParticleSystem {
   /** Emit `count` particles from (x,y,z) with random velocity of magnitude ~speed. */
   burst(x, y, z, color, count = 12, speed = 4, life = 0.6, gravity = -6, upBias = 0.5) {
     this._c.set(color);
+    this.alive = 1;   // wake the update loop
     for (let n = 0; n < count; n++) {
       const i = this.cursor;
       this.cursor = (this.cursor + 1) % this.max;
@@ -56,6 +57,7 @@ export class ParticleSystem {
 
   /** `scroll` moves every particle with the world so effects stay anchored to the track. */
   update(dt, scroll = 0) {
+    if (!this.alive) return;   // idle: skip the whole loop
     let alive = 0;
     for (let i = 0; i < this.max; i++) {
       const l = this.life[i];
@@ -75,10 +77,8 @@ export class ParticleSystem {
       const f = this.life[i] / this.maxLife[i];
       this.col[k] = this.base[k] * f; this.col[k + 1] = this.base[k + 1] * f; this.col[k + 2] = this.base[k + 2] * f;
     }
-    if (alive || this.alive) {
-      this.geometry.attributes.position.needsUpdate = true;
-      this.geometry.attributes.color.needsUpdate = true;
-    }
+    this.geometry.attributes.position.needsUpdate = true;
+    this.geometry.attributes.color.needsUpdate = true;
     this.alive = alive;
   }
 

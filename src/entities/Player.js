@@ -31,6 +31,7 @@ export class Player {
     this.onLane = null;
 
     this.time = 0;
+    this._ctx = { speed: 1, lateral: 0, vy: 0 };
     this.reset();
   }
 
@@ -140,7 +141,9 @@ export class Player {
     else if (this.sliding) mode = 'slide';
     else if (this.running) mode = 'run';
     this.character.setMode(mode);
-    this.character.update(dt, { speed: speedRatio, lateral: this._lateral, vy: this.vy });
+    const c = this._ctx;
+    c.speed = speedRatio; c.lateral = this._lateral; c.vy = this.vy;
+    this.character.update(dt, c);
 
     // shield pulse + invulnerability flicker
     if (this.shieldMesh.visible) {

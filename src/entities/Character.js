@@ -2,22 +2,27 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 /**
- * The runner: a stylised explorer with smooth capsule limbs, a face, a fedora,
- * a scarf that streams in the wind, a bedroll backpack and an inked outline.
+ * The runner: a stylised explorer with smooth capsule limbs, a face and an inked outline.
+ * Each character has its OWN silhouette through a "gear" set (headwear + back/body accessories):
+ *
+ *   explorer  fedora, bedroll backpack, streaming scarf
+ *   ranger    green hood, shoulder mantle, arrow quiver, stubble
+ *   scout     peaked cap with goggles, bandana, messenger bag
+ *   relic     pith helmet, gold pauldrons, glowing amulet, flowing cape
  *
  * Skeleton (character faces -z, stands on y = 0):
  *   root            whole-body pose (slide / stumble rotate here, pivot at the feet)
  *    └ body         hips; bobs up and down
- *       ├ torso     leans / twists / banks; carries head, arms, pack, scarf
+ *       ├ torso     leans / twists / banks; carries head, arms and the body gear
  *       └ legs      hip pivot -> knee pivot -> boot
  *
- * Animation is purely procedural: setMode() picks a target pose each frame and
- * every joint is critically damped towards it, so mode changes blend smoothly.
+ * Animation is purely procedural: setMode() picks a target pose each frame and every joint is
+ * damped towards it, so mode changes blend smoothly. Gear is rebuilt only when the gear type changes.
  */
 
 const BODY_Y = 1.04;
 const OUTLINE = 0x140e0a;
-const DEFAULT_SKIN = { shirt: 0xc2562c, pants: 0x3b4a63, hat: 0x7a5a33, pack: 0x4f6b3a, skin: 0xe0ac80, accent: 0xf0c348, hair: 0x3a2417 };
+const DEFAULT_SKIN = { gear: 'explorer', shirt: 0xc2562c, pants: 0x3b4a63, hat: 0x7a5a33, pack: 0x4f6b3a, skin: 0xe0ac80, accent: 0xf0c348, hair: 0x3a2417 };
 
 const POSE_KEYS = [
   'rootX', 'rootY', 'bodyY', 'lean', 'twist', 'roll', 'headX', 'headY', 'breath',
@@ -33,9 +38,15 @@ export class Character {
     this.look = { x: 0, y: 0 };      // desired head look direction, -1..1
     this._look = { x: 0, y: 0 };     // smoothed
     this.p = {};                     // current pose
-    POSE_KEYS.forEach((k) => { this.p[k] = 0; });
+    this._T = {};                    // reusable target pose (no per-frame allocation)
+    POSE_KEYS.forEach((k) => { this.p[k] = 0; this._T[k] = 0; });
     this._geo = [];
     this._mat = [];
+    this._gearGeo = [];
+    this._geoSink = null;
+    this.scarf = [];
+    this.cape = [];
+    this.gear = null;
     this._outline = outline;
     this._outlineMat = outline ? this._track(new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide })) : null;
     this._build({ ...DEFAULT_SKIN, ...skin });
@@ -43,7 +54,7 @@ export class Character {
 
   /* ----------------------------- building ----------------------------- */
 
-  _track(x) { (x.isMaterial ? this._mat : this._geo).push(x); return x; }
+  _track(x) { (x.isMaterial ? this._mat : (this._geoSink || this._geo)).push(x); return x; }
   _std(color, opts = {}) { return this._track(new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.02, ...opts })); }
 
   /** Create a mesh (optionally with an inverted-hull outline) and attach it. */
@@ -71,7 +82,6 @@ export class Character {
   }
 
   _limb(parent, radius, length, material) {
-    // capsule hanging down from the pivot
     return this._part(parent, new THREE.CapsuleGeometry(radius, Math.max(0.01, length - radius * 2), 4, 10), material, { y: -length / 2 });
   }
 
@@ -81,12 +91,15 @@ export class Character {
       shirt: this._std(c.shirt),
       pants: this._std(c.pants),
       hat: this._std(c.hat, { roughness: 0.8 }),
+      hood: this._std(c.hat, { roughness: 0.9, side: THREE.DoubleSide }),
       pack: this._std(c.pack),
       accent: this._std(c.accent, { roughness: 0.7 }),
+      glow: this._std(c.accent, { roughness: 0.3, emissive: c.accent, emissiveIntensity: 1.6 }),
       hair: this._std(c.hair, { roughness: 0.8 }),
       leather: this._std(0x3a2616, { roughness: 0.75 }),
       boot: this._std(0x2b1d14, { roughness: 0.7 }),
       gold: this._std(0xe8b93c, { roughness: 0.3, metalness: 0.8 }),
+      lens: this._track(new THREE.MeshStandardMaterial({ color: 0x9fe8ff, roughness: 0.1, metalness: 0.5, emissive: 0x2a8fb0, emissiveIntensity: 0.6 })),
       eye: this._track(new THREE.MeshBasicMaterial({ color: 0x1a1210 })),
       white: this._track(new THREE.MeshBasicMaterial({ color: 0xffffff })),
       mouth: this._track(new THREE.MeshBasicMaterial({ color: 0x5a2a20 })),
@@ -101,7 +114,6 @@ export class Character {
       this._limb(hip, 0.15, 0.52, m.pants);
       const knee = this._pivot(hip, 0, -0.5);
       this._limb(knee, 0.125, 0.5, m.pants);
-      // boot: rounded block with the toe pointing forward (-z)
       this._part(knee, new RoundedBoxGeometry(0.27, 0.17, 0.46, 3, 0.06), m.boot, { y: -0.5, z: -0.07 });
       this._part(knee, new THREE.CylinderGeometry(0.15, 0.14, 0.12, 12), m.leather, { y: -0.4, outline: false });
       return { hip, knee };
@@ -111,39 +123,16 @@ export class Character {
 
     /* ---- torso ---- */
     this._part(this.torso, new THREE.CapsuleGeometry(0.3, 0.4, 6, 14), m.shirt, { y: 0.46, sx: 1.06, sz: 0.74 });
-    // belt + buckle
     this._part(this.torso, new THREE.CylinderGeometry(0.315, 0.315, 0.1, 18), m.leather, { y: 0.1, sx: 1.06, sz: 0.76, outline: false });
     this._part(this.torso, new THREE.BoxGeometry(0.11, 0.09, 0.03), m.gold, { y: 0.1, z: -0.245, outline: false });
-    // chest satchel straps
-    this._part(this.torso, new THREE.BoxGeometry(0.07, 0.62, 0.03), m.leather, { x: -0.13, y: 0.56, z: -0.205, rz: 0.12, outline: false });
-    this._part(this.torso, new THREE.BoxGeometry(0.07, 0.62, 0.03), m.leather, { x: 0.13, y: 0.56, z: -0.205, rz: -0.12, outline: false });
-
-    /* ---- backpack + bedroll ---- */
-    this._part(this.torso, new RoundedBoxGeometry(0.5, 0.6, 0.26, 3, 0.08), m.pack, { y: 0.55, z: 0.3 });
-    this._part(this.torso, new RoundedBoxGeometry(0.42, 0.16, 0.2, 2, 0.05), m.leather, { y: 0.42, z: 0.45, outline: false });
-    this._part(this.torso, new THREE.CylinderGeometry(0.1, 0.1, 0.58, 14), m.accent, { y: 0.93, z: 0.3, rz: Math.PI / 2 });
-
-    /* ---- neck, scarf ---- */
     this._part(this.torso, new THREE.CylinderGeometry(0.1, 0.12, 0.14, 10), m.skin, { y: 0.97, outline: false });
-    this._part(this.torso, new THREE.TorusGeometry(0.17, 0.065, 8, 18), m.accent, { y: 0.98, rx: Math.PI / 2, sz: 1.0 });
-    this.scarf = [];
-    let parent = this._pivot(this.torso, 0, 0.98, 0.15);
-    for (let i = 0; i < 4; i++) {
-      const w = 0.2 - i * 0.02;
-      this._part(parent, new THREE.BoxGeometry(w, 0.035, 0.23), m.accent, { z: 0.11, outline: false });
-      this.scarf.push(parent);
-      parent = this._pivot(parent, 0, 0, 0.23);
-    }
 
     /* ---- head ---- */
     this.head = this._pivot(this.torso, 0, 1.2);
     this._part(this.head, new THREE.SphereGeometry(0.33, 24, 18), m.skin, { sy: 1.04, sz: 0.98 });
-    // hair showing at the back and sides of the head
     this._part(this.head, new THREE.SphereGeometry(0.335, 18, 14), m.hair, { y: 0.045, z: 0.05, sy: 0.9, outline: false });
-    // ears
     this._part(this.head, new THREE.SphereGeometry(0.07, 8, 8), m.skin, { x: -0.32, y: -0.01, sz: 0.7, outline: false });
     this._part(this.head, new THREE.SphereGeometry(0.07, 8, 8), m.skin, { x: 0.32, y: -0.01, sz: 0.7, outline: false });
-    // face (towards -z)
     for (const s of [-1, 1]) {
       this._part(this.head, new THREE.SphereGeometry(0.052, 10, 8), m.eye, { x: s * 0.115, y: 0.02, z: -0.288, sz: 0.6, outline: false, shadow: false });
       this._part(this.head, new THREE.SphereGeometry(0.017, 6, 6), m.white, { x: s * 0.115 + 0.016, y: 0.04, z: -0.318, outline: false, shadow: false });
@@ -151,14 +140,6 @@ export class Character {
     }
     this._part(this.head, new THREE.SphereGeometry(0.042, 8, 8), m.skin, { y: -0.045, z: -0.325, outline: false, shadow: false });
     this._part(this.head, new THREE.TorusGeometry(0.065, 0.012, 6, 12, Math.PI), m.mouth, { y: -0.1, z: -0.298, rz: Math.PI, outline: false, shadow: false });
-
-    // fedora
-    this.hat = this._pivot(this.head, 0, 0.17);
-    this.hat.rotation.set(-0.07, 0, 0.05);
-    this._part(this.hat, new THREE.CylinderGeometry(0.52, 0.52, 0.05, 28), m.hat, { sz: 0.95 });
-    this._part(this.hat, new THREE.CylinderGeometry(0.27, 0.34, 0.3, 22), m.hat, { y: 0.16 });
-    this._part(this.hat, new THREE.CylinderGeometry(0.345, 0.345, 0.075, 22), m.accent, { y: 0.07, outline: false });
-    this._part(this.hat, new THREE.SphereGeometry(0.1, 8, 6), m.hat, { y: 0.31, sy: 0.35, outline: false });
 
     /* ---- arms ---- */
     const makeArm = (side) => {
@@ -174,28 +155,147 @@ export class Character {
     const AL = makeArm(-1), AR = makeArm(1);
     this.armL = AL.sh; this.elbowL = AL.el; this.armR = AR.sh; this.elbowR = AR.el;
 
-    this.root.traverse((o) => { if (o.isMesh && o.material === this._outlineMat) o.castShadow = false; });
+    /* ---- character-specific gear mounts ---- */
+    this.gearHead = this._pivot(this.head, 0, 0);
+    this.gearBody = this._pivot(this.torso, 0, 0);
+    this._buildGear(c.gear || 'explorer');
+  }
+
+  /* ----------------------------- gear ----------------------------- */
+
+  _clearGear() {
+    this._gearGeo.forEach((g) => g.dispose());
+    this._gearGeo = [];
+    this.gearHead.clear();
+    this.gearBody.clear();
+    this.scarf = [];
+    this.cape = [];
+  }
+
+  _buildGear(kind) {
+    this.gear = kind;
+    this._geoSink = this._gearGeo;           // gear geometry is tracked separately so it can be swapped out
+    const build = { ranger: this._gearRanger, scout: this._gearScout, relic: this._gearRelic }[kind] || this._gearExplorer;
+    build.call(this);
+    this._geoSink = null;
+  }
+
+  _gearExplorer() {
+    const m = this.m, H = this.gearHead, B = this.gearBody;
+    const hat = this._pivot(H, 0, 0.17);
+    hat.rotation.set(-0.07, 0, 0.05);
+    this._part(hat, new THREE.CylinderGeometry(0.52, 0.52, 0.05, 28), m.hat, { sz: 0.95 });
+    this._part(hat, new THREE.CylinderGeometry(0.27, 0.34, 0.3, 22), m.hat, { y: 0.16 });
+    this._part(hat, new THREE.CylinderGeometry(0.345, 0.345, 0.075, 22), m.accent, { y: 0.07, outline: false });
+    this._part(hat, new THREE.SphereGeometry(0.1, 8, 6), m.hat, { y: 0.31, sy: 0.35, outline: false });
+
+    // chest satchel straps + bedroll backpack
+    this._part(B, new THREE.BoxGeometry(0.07, 0.62, 0.03), m.leather, { x: -0.13, y: 0.56, z: -0.205, rz: 0.12, outline: false });
+    this._part(B, new THREE.BoxGeometry(0.07, 0.62, 0.03), m.leather, { x: 0.13, y: 0.56, z: -0.205, rz: -0.12, outline: false });
+    this._part(B, new RoundedBoxGeometry(0.5, 0.6, 0.26, 3, 0.08), m.pack, { y: 0.55, z: 0.3 });
+    this._part(B, new RoundedBoxGeometry(0.42, 0.16, 0.2, 2, 0.05), m.leather, { y: 0.42, z: 0.45, outline: false });
+    this._part(B, new THREE.CylinderGeometry(0.1, 0.1, 0.58, 14), m.accent, { y: 0.93, z: 0.3, rz: Math.PI / 2 });
+
+    // scarf: ring + a tail that streams in the wind
+    this._part(B, new THREE.TorusGeometry(0.17, 0.065, 8, 18), m.accent, { y: 0.98, rx: Math.PI / 2 });
+    let parent = this._pivot(B, 0, 0.98, 0.15);
+    for (let i = 0; i < 4; i++) {
+      this._part(parent, new THREE.BoxGeometry(0.2 - i * 0.02, 0.035, 0.23), m.accent, { z: 0.11, outline: false });
+      this.scarf.push(parent);
+      parent = this._pivot(parent, 0, 0, 0.23);
+    }
+  }
+
+  _gearRanger() {
+    const m = this.m, H = this.gearHead, B = this.gearBody;
+    // hood: a sphere shell, open at the front so the face shows
+    const hoodGeo = new THREE.SphereGeometry(0.39, 26, 16, Math.PI * 1.5 + 0.85, Math.PI * 2 - 1.7, 0, Math.PI * 0.64);
+    this._part(H, hoodGeo, m.hood, { y: 0.03, z: 0.05, outline: false });
+    this._part(H, new THREE.ConeGeometry(0.14, 0.36, 10), m.hood, { y: 0.3, z: 0.3, rx: 1.15, outline: false });
+    // stubble
+    this._part(H, new THREE.SphereGeometry(0.2, 10, 8), m.hair, { y: -0.2, z: -0.17, sy: 0.5, sz: 0.55, outline: false, shadow: false });
+    // shoulder mantle + clasp
+    this._part(B, new THREE.CylinderGeometry(0.32, 0.5, 0.26, 20, 1, true), m.hood, { y: 0.82, sz: 0.85, outline: false });
+    this._part(B, new THREE.SphereGeometry(0.045, 8, 8), m.gold, { y: 0.86, z: -0.37, outline: false });
+    // crossed straps
+    this._part(B, new THREE.BoxGeometry(0.07, 0.7, 0.03), m.leather, { x: 0, y: 0.52, z: -0.205, rz: 0.55, outline: false });
+    // quiver with arrows
+    const q = this._pivot(B, 0.14, 0.64, 0.34);
+    q.rotation.z = -0.3;
+    this._part(q, new THREE.CylinderGeometry(0.1, 0.09, 0.6, 12), m.pack);
+    this._part(q, new THREE.TorusGeometry(0.1, 0.018, 6, 14), m.accent, { y: 0.3, rx: Math.PI / 2, outline: false });
+    for (const [ax, az] of [[-0.04, 0.0], [0.03, 0.04], [0.05, -0.03]]) {
+      this._part(q, new THREE.CylinderGeometry(0.012, 0.012, 0.34, 5), m.leather, { x: ax, y: 0.42, z: az, outline: false });
+      this._part(q, new THREE.ConeGeometry(0.035, 0.1, 5), m.accent, { x: ax, y: 0.62, z: az, outline: false });
+    }
+  }
+
+  _gearScout() {
+    const m = this.m, H = this.gearHead, B = this.gearBody;
+    // peaked cap
+    this._part(H, new THREE.SphereGeometry(0.35, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), m.hat, { y: 0.13, sy: 0.9 });
+    this._part(H, new RoundedBoxGeometry(0.38, 0.03, 0.28, 2, 0.012), m.hat, { y: 0.14, z: -0.38, rx: 0.16 });
+    this._part(H, new THREE.SphereGeometry(0.035, 8, 8), m.accent, { y: 0.45, outline: false });
+    // goggles pushed up onto the cap
+    this._part(H, new THREE.TorusGeometry(0.352, 0.028, 6, 24), m.leather, { y: 0.22, rx: Math.PI / 2, outline: false });
+    for (const s of [-1, 1]) {
+      this._part(H, new THREE.CylinderGeometry(0.085, 0.085, 0.07, 14), m.lens, { x: s * 0.115, y: 0.25, z: -0.325, rx: Math.PI / 2 - 0.25, outline: false });
+      this._part(H, new THREE.TorusGeometry(0.09, 0.02, 6, 16), m.leather, { x: s * 0.115, y: 0.25, z: -0.34, rx: -0.25, outline: false });
+    }
+    // bandana
+    this._part(B, new THREE.TorusGeometry(0.17, 0.07, 8, 18), m.accent, { y: 0.98, rx: Math.PI / 2 });
+    this._part(B, new THREE.ConeGeometry(0.13, 0.22, 4), m.accent, { y: 0.86, z: -0.16, rx: -0.15, rz: Math.PI / 4, sz: 0.5, outline: false });
+    // messenger bag on a diagonal strap
+    this._part(B, new THREE.BoxGeometry(0.07, 0.9, 0.03), m.leather, { y: 0.55, z: -0.205, rz: 0.55, outline: false });
+    this._part(B, new RoundedBoxGeometry(0.42, 0.3, 0.16, 3, 0.05), m.pack, { x: -0.34, y: 0.12, z: 0.04, rz: 0.08 });
+    this._part(B, new THREE.BoxGeometry(0.1, 0.07, 0.03), m.gold, { x: -0.34, y: 0.17, z: -0.05, outline: false });
+  }
+
+  _gearRelic() {
+    const m = this.m, H = this.gearHead, B = this.gearBody;
+    // pith helmet
+    const hat = this._pivot(H, 0, 0.11);
+    hat.rotation.set(-0.06, 0, 0);
+    this._part(hat, new THREE.SphereGeometry(0.385, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), m.hat, { sy: 0.88 });
+    this._part(hat, new THREE.CylinderGeometry(0.5, 0.5, 0.04, 28), m.hat, { y: 0.02, sz: 0.95 });
+    this._part(hat, new THREE.CylinderGeometry(0.39, 0.39, 0.07, 22), m.leather, { y: 0.07, outline: false });
+    this._part(hat, new THREE.SphereGeometry(0.045, 8, 8), m.gold, { y: 0.34, outline: false });
+    this._part(hat, new THREE.SphereGeometry(0.05, 8, 8), m.glow, { y: 0.2, z: -0.38, outline: false, shadow: false });
+    // gold pauldrons
+    for (const s of [-1, 1]) this._part(B, new THREE.SphereGeometry(0.17, 12, 10), m.gold, { x: s * 0.43, y: 0.88, sy: 0.68 });
+    // glowing amulet
+    this._part(B, new THREE.TorusGeometry(0.19, 0.012, 6, 24), m.gold, { y: 0.9, rx: Math.PI / 2, sz: 0.8, outline: false });
+    this._part(B, new THREE.SphereGeometry(0.075, 12, 10), m.glow, { y: 0.74, z: -0.25, outline: false, shadow: false });
+    // flowing cape (a chain of panels hanging from the shoulders)
+    let parent = this._pivot(B, 0, 0.9, 0.2);
+    for (let i = 0; i < 3; i++) {
+      this._part(parent, new THREE.BoxGeometry(0.62 - i * 0.05, 0.36, 0.03), m.pack, { y: -0.17, outline: i === 0 });
+      this.cape.push(parent);
+      parent = this._pivot(parent, 0, -0.35, 0);
+    }
   }
 
   /* ----------------------------- API ----------------------------- */
 
   setSkin(c) {
     const m = this.m;
-    m.shirt.color.set(c.shirt); m.pants.color.set(c.pants); m.hat.color.set(c.hat);
+    m.shirt.color.set(c.shirt); m.pants.color.set(c.pants);
+    m.hat.color.set(c.hat); m.hood.color.set(c.hat);
     m.pack.color.set(c.pack); m.skin.color.set(c.skin);
-    if (c.accent !== undefined) m.accent.color.set(c.accent);
+    if (c.accent !== undefined) { m.accent.color.set(c.accent); m.glow.color.set(c.accent); m.glow.emissive.set(c.accent); }
     if (c.hair !== undefined) m.hair.color.set(c.hair);
+    const gear = c.gear || 'explorer';
+    if (gear !== this.gear) { this._clearGear(); this._buildGear(gear); }
   }
 
   setMode(mode) { this.mode = mode; }
   setLook(x, y) { this.look.x = x; this.look.y = y; }
 
-  /** Compute the target pose for the current mode. */
-  _target(t, ctx) {
-    const T = {
-      rootX: 0, rootY: 0, bodyY: 0, lean: 0, twist: 0, roll: 0, headX: 0, headY: 0, breath: 0,
-      lhip: 0, rhip: 0, lknee: 0.05, rknee: 0.05, lsh: 0, rsh: 0, lshz: -0.12, rshz: 0.12, lel: -0.25, rel: -0.25, spread: 0,
-    };
+  /** Fill the reusable target pose for the current mode. */
+  _target(t, ctx, roll) {
+    const T = this._T;
+    for (let i = 0; i < POSE_KEYS.length; i++) T[POSE_KEYS[i]] = 0;
+    T.lknee = T.rknee = 0.05; T.lshz = -0.12; T.rshz = 0.12; T.lel = T.rel = -0.25;
     const ph = this.phase;
     const s = Math.sin(ph), c = Math.cos(ph);
     const speed = ctx.speed ?? 1;
@@ -206,20 +306,19 @@ export class Character {
         T.lknee = 0.28 + Math.max(0, -c) * 1.35;
         T.rknee = 0.28 + Math.max(0, c) * 1.35;
         T.lsh = -s * 0.85; T.rsh = s * 0.85;
-        T.lel = -0.95 - Math.max(0, s) * 0.5;      // arm swinging forward bends more
+        T.lel = -0.95 - Math.max(0, s) * 0.5;
         T.rel = -0.95 - Math.max(0, -s) * 0.5;
         T.lean = -0.17 - Math.min(0.12, (speed - 1) * 0.08);   // lean INTO the run (negative = forward)
         T.twist = s * 0.22;
         T.headY = -T.twist * 0.6;
         T.headX = -T.lean * 0.95;
         T.bodyY = -0.04 + Math.abs(c) * 0.12;
-        T.roll = ctx.roll;
+        T.roll = roll;
         T.lshz = -0.16; T.rshz = 0.16;
         break;
       }
       case 'jump': {
-        const rising = (ctx.vy ?? 0) > 0;
-        if (rising) {
+        if ((ctx.vy ?? 0) > 0) {
           T.lhip = -1.15; T.lknee = 1.5; T.rhip = 0.35; T.rknee = 0.75;
           T.lsh = T.rsh = -2.55; T.lshz = -0.35; T.rshz = 0.35; T.lel = T.rel = -0.25;
           T.lean = -0.12; T.headX = 0.14;
@@ -228,7 +327,7 @@ export class Character {
           T.lsh = T.rsh = -1.1; T.lshz = -0.95; T.rshz = 0.95; T.lel = T.rel = -0.45;
           T.lean = -0.05; T.headX = 0.08;
         }
-        T.roll = ctx.roll;
+        T.roll = roll;
         T.bodyY = 0.05;
         break;
       }
@@ -236,7 +335,7 @@ export class Character {
         T.rootX = 1.0; T.rootY = 0.1;
         T.lhip = -0.35; T.rhip = -0.2; T.lknee = 0.35; T.rknee = 0.55;
         T.lsh = -0.9; T.rsh = -1.1; T.lshz = -0.4; T.rshz = 0.4; T.lel = T.rel = -0.5;
-        T.headX = -0.65; T.lean = 0.0;
+        T.headX = -0.65;
         break;
       }
       case 'dead': {
@@ -262,7 +361,7 @@ export class Character {
         T.headX += 0.05;
         break;
       }
-      default: // 'idle'
+      default:
         this._idlePose(T, t);
     }
     return T;
@@ -283,17 +382,15 @@ export class Character {
     T.spread = 0.05;
   }
 
-  /**
-   * @param ctx { speed: 1.. , lateral: lane-change velocity, vy: vertical velocity }
-   */
-  update(dt, ctx = {}) {
+  /** ctx: { speed, lateral (lane-change velocity), vy } — pass a reused object to avoid garbage. */
+  update(dt, ctx) {
     this.time += dt;
     const running = this.mode === 'run';
-    if (running) this.phase += dt * 11 * Math.sqrt(ctx.speed ?? 1);
+    const speed = ctx.speed ?? 1;
+    if (running) this.phase += dt * 11 * Math.sqrt(speed);
 
     const roll = THREE.MathUtils.clamp(-(ctx.lateral ?? 0) * 0.04, -0.45, 0.45);
-    const target = this._target(this.time, { ...ctx, roll });
-    // slower damping for calm poses, snappier for the run cycle
+    const target = this._target(this.time, ctx, roll);
     const rate = this.mode === 'idle' || this.mode === 'wave' ? 9 : this.mode === 'dead' ? 11 : 20;
     const k = 1 - Math.exp(-rate * dt);
     const p = this.p;
@@ -302,7 +399,6 @@ export class Character {
       p[key] += (target[key] - p[key]) * k;
     }
 
-    // smoothed look-at
     const lk = 1 - Math.exp(-6 * dt);
     this._look.x += (this.look.x - this._look.x) * lk;
     this._look.y += (this.look.y - this._look.y) * lk;
@@ -323,17 +419,23 @@ export class Character {
     this.elbowL.rotation.x = p.lel;
     this.elbowR.rotation.x = p.rel;
 
-    // scarf streams behind the runner; calmer in the lobby
-    const wind = running || this.mode === 'jump' ? 0.5 + Math.min(1, (ctx.speed ?? 1) * 0.5) : this.mode === 'slide' ? 0.3 : 0.12;
+    // cloth: scarf / cape stream behind the runner; calmer when standing still
+    const wind = running || this.mode === 'jump' ? 0.5 + Math.min(1, speed * 0.5) : this.mode === 'slide' ? 0.3 : 0.12;
     for (let i = 0; i < this.scarf.length; i++) {
       const seg = this.scarf[i];
       seg.rotation.x = -0.05 - wind * 0.18 * (i + 1) * 0.5 + Math.sin(this.time * 7.5 - i * 0.9) * 0.2 * wind;
       seg.rotation.y = Math.sin(this.time * 5 - i * 1.1) * 0.18 * wind - p.roll * 1.5;
     }
+    for (let i = 0; i < this.cape.length; i++) {
+      const seg = this.cape[i];
+      seg.rotation.x = 0.06 + wind * 0.32 + Math.sin(this.time * 6.5 - i * 0.9) * 0.12 * wind;
+      seg.rotation.z = -p.roll * 0.8 + Math.sin(this.time * 4 - i) * 0.05 * wind;
+    }
   }
 
   dispose() {
     this._geo.forEach((g) => g.dispose());
+    this._gearGeo.forEach((g) => g.dispose());
     this._mat.forEach((m) => m.dispose());
   }
 }
