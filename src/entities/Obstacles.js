@@ -1,72 +1,100 @@
 import * as THREE from 'three';
-import { LANE_WIDTH, SPAWN } from '../core/constants.js';
+import { LANE_WIDTH, PLAYER, SPAWN } from '../core/constants.js';
 
 /**
  * A fixed pool of obstacle instances. Each instance carries all three visual
  * variants as children and simply toggles their visibility on spawn, so
  * recycling never allocates geometry or materials.
  *
- * Types:
- *  - 'barrier': low wall. Safe only while airborne (jump over it).
- *  - 'beam':    overhead beam. Safe only while sliding (go under it).
- *  - 'blocker': full-height wall across one lane. Safe only in another lane.
+ * Types (each has a glow colour so the player can read it at speed):
+ *  - 'barrier' (amber): low wall. Clear it by jumping.
+ *  - 'beam'    (cyan):  overhead lintel. Pass under it by sliding.
+ *  - 'blocker' (red):   full-height wall across one lane. Change lanes.
  */
+const HALF_DEPTH = 0.55; // collision half-depth along z (obstacle + player body)
+
 export class ObstaclePool {
-  constructor(shared) {
-    this.shared = shared;
+  constructor(stoneTexture) {
     this.items = [];
     this._geometries = [];
     this._materials = [];
-    this._buildSharedAssets();
+    this._buildSharedAssets(stoneTexture);
     for (let i = 0; i < SPAWN.obstaclePoolSize; i++) this.items.push(this._create());
   }
 
   _g(geom) { this._geometries.push(geom); return geom; }
-  _m(color) {
-    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true });
+  _m(opts) {
+    const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, ...opts });
     this._materials.push(mat);
     return mat;
   }
 
-  _buildSharedAssets() {
+  _buildSharedAssets(stoneTexture) {
+    const W = LANE_WIDTH - 0.3;
     this.geo = {
-      barrier: this._g(new THREE.BoxGeometry(LANE_WIDTH - 0.3, 1.0, 0.6)),
-      beam: this._g(new THREE.BoxGeometry(LANE_WIDTH - 0.2, 0.5, 0.55)),
-      beamPost: this._g(new THREE.CylinderGeometry(0.12, 0.12, 1.9, 6)),
-      blocker: this._g(new THREE.BoxGeometry(LANE_WIDTH - 0.15, 3.1, 0.65)),
+      barrier: this._g(new THREE.BoxGeometry(W, 0.78, 0.7)),
+      cap: this._g(new THREE.BoxGeometry(W + 0.1, 0.12, 0.78)),
+      rune: this._g(new THREE.BoxGeometry(W * 0.55, 0.09, 0.03)),
+      post: this._g(new THREE.BoxGeometry(0.34, 2.05, 0.55)),
+      lintel: this._g(new THREE.BoxGeometry(W + 0.1, 0.5, 0.65)),
+      vine: this._g(new THREE.CylinderGeometry(0.025, 0.025, 0.55, 5)),
+      blocker: this._g(new THREE.BoxGeometry(W + 0.1, 3.1, 0.72)),
+      blockRuneV: this._g(new THREE.BoxGeometry(0.12, 1.9, 0.03)),
+      blockRuneH: this._g(new THREE.BoxGeometry(0.8, 0.12, 0.03)),
+      rubble: this._g(new THREE.DodecahedronGeometry(0.16, 0)),
     };
+    const glow = (c, i = 1.4) => this._m({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.4 });
     this.mat = {
-      barrier: this._m(0x8a6a3f),
-      beam: this._m(0x6b4a2d),
-      blocker: this._m(0x9b5345),
+      stone: this._m({ color: 0xa39b84, map: stoneTexture, flatShading: false }),
+      dark: this._m({ color: 0x6f6853, map: stoneTexture }),
+      moss: this._m({ color: 0x5e7a3a }),
+      vine: this._m({ color: 0x2f6a34 }),
+      amber: glow(0xffb43c),
+      cyan: glow(0x4fe3ff),
+      red: glow(0xff4a3a, 1.8),
     };
   }
 
   _create() {
+    const { geo, mat } = this;
     const group = new THREE.Group();
+    const mesh = (g, m, x, y, z, shadow = true) => {
+      const o = new THREE.Mesh(g, m);
+      o.position.set(x, y, z);
+      o.castShadow = shadow;
+      return o;
+    };
+    const W = LANE_WIDTH - 0.3;
 
-    const barrier = new THREE.Mesh(this.geo.barrier, this.mat.barrier);
-    barrier.position.y = 0.5;
-    barrier.castShadow = true;
+    // --- low barrier ---
+    const barrier = new THREE.Group();
+    barrier.add(mesh(geo.barrier, mat.stone, 0, 0.39, 0));
+    barrier.add(mesh(geo.cap, mat.moss, 0, 0.82, 0));
+    barrier.add(mesh(geo.rune, mat.amber, 0, 0.42, 0.37, false));
+    barrier.add(mesh(geo.rubble, mat.dark, -W * 0.42, 0.1, 0.45));
+    barrier.add(mesh(geo.rubble, mat.dark, W * 0.38, 0.1, 0.5));
 
-    const beamGroup = new THREE.Group();
-    const beam = new THREE.Mesh(this.geo.beam, this.mat.beam);
-    beam.position.y = 1.9;
-    beam.castShadow = true;
-    const postL = new THREE.Mesh(this.geo.beamPost, this.mat.beam);
-    postL.position.set(-(LANE_WIDTH - 0.2) / 2 + 0.12, 0.95, 0);
-    const postR = postL.clone();
-    postR.position.x = (LANE_WIDTH - 0.2) / 2 - 0.12;
-    beamGroup.add(beam, postL, postR);
+    // --- overhead beam ---
+    const beam = new THREE.Group();
+    const px = (W + 0.1) / 2 - 0.17;
+    beam.add(mesh(geo.post, mat.stone, -px, 1.02, 0));
+    beam.add(mesh(geo.post, mat.stone, px, 1.02, 0));
+    beam.add(mesh(geo.lintel, mat.dark, 0, 2.15, 0));
+    beam.add(mesh(geo.cap, mat.moss, 0, 2.46, 0));
+    beam.add(mesh(geo.rune, mat.cyan, 0, 2.15, 0.34, false));
+    for (const x of [-0.55, -0.1, 0.45]) beam.add(mesh(geo.vine, mat.vine, x, 1.85, 0.2, false));
 
-    const blocker = new THREE.Mesh(this.geo.blocker, this.mat.blocker);
-    blocker.position.y = 1.55;
-    blocker.castShadow = true;
+    // --- full blocker ---
+    const blocker = new THREE.Group();
+    blocker.add(mesh(geo.blocker, mat.stone, 0, 1.55, 0));
+    blocker.add(mesh(geo.cap, mat.moss, 0, 3.14, 0));
+    blocker.add(mesh(geo.blockRuneV, mat.red, 0, 1.6, 0.37, false));
+    blocker.add(mesh(geo.blockRuneH, mat.red, 0, 2.2, 0.37, false));
+    blocker.add(mesh(geo.blockRuneH, mat.red, 0, 1.0, 0.37, false));
 
-    group.add(barrier, beamGroup, blocker);
+    group.add(barrier, beam, blocker);
     group.visible = false;
-
-    return { group, parts: { barrier, beam: beamGroup, blocker }, type: null, lane: 0, active: false, resolved: false };
+    return { group, parts: { barrier, beam, blocker }, type: null, lane: 0, active: false, resolved: false };
   }
 
   spawn(type, lane, z) {
@@ -86,29 +114,43 @@ export class ObstaclePool {
 
   addTo(scene) { this.items.forEach((o) => scene.add(o.group)); }
 
-  /** Advance all active obstacles; returns a 'hit' item if one collides this frame, else null. */
-  update(distance, player) {
-    let hit = null;
+  _isSafe(o, player) {
+    if (o.type === 'barrier') return player.height > PLAYER.jumpClearHeight;
+    if (o.type === 'beam') return player.sliding && player.grounded;
+    return false; // blockers have no safe action in their lane
+  }
+
+  /**
+   * Advance all active obstacles.
+   * Uses a swept overlap test (previous z -> current z), so a slow frame can never tunnel through an obstacle.
+   * Returns { hit, near }: the obstacle that hit the player this frame (or null), and the number of
+   * low barriers / beams the player cleanly passed (a "close call").
+   */
+  update(distance, player, ignoreHits = false) {
+    let hit = null, near = 0;
     for (const o of this.items) {
       if (!o.active) continue;
-      o.group.position.z += distance;
-      const z = o.group.position.z;
+      const prevZ = o.group.position.z;
+      const z = prevZ + distance;
+      o.group.position.z = z;
 
-      if (!o.resolved && z > -0.5 && z < 0.5 && o.lane === player.lane) {
-        const safe =
-          (o.type === 'barrier' && !player.grounded) ||
-          (o.type === 'beam' && player.sliding) ||
-          false; // 'blocker' has no safe action while in its lane
-        o.resolved = true;
-        if (!safe) hit = o;
+      if (!o.resolved && o.lane === player.lane) {
+        if (z > -HALF_DEPTH && prevZ < HALF_DEPTH) {
+          // overlapping the player this frame
+          if (!this._isSafe(o, player) && !ignoreHits) { hit = o; o.resolved = true; }
+        } else if (z >= HALF_DEPTH) {
+          // slid / jumped past without touching it
+          o.resolved = true;
+          if (o.type !== 'blocker') near++;
+        }
       }
-      if (z > SPAWN.recycleZ) {
-        o.active = false;
-        o.group.visible = false;
-      }
+      if (z > SPAWN.recycleZ) { o.active = false; o.group.visible = false; }
     }
-    return hit;
+    return { hit, near };
   }
+
+  /** Remove an obstacle (used when a Shield smashes through it). */
+  destroy(o) { o.active = false; o.group.visible = false; }
 
   reset() {
     for (const o of this.items) { o.active = false; o.group.visible = false; }

@@ -1,66 +1,99 @@
 import * as THREE from 'three';
-import { LANE_WIDTH, SPAWN } from '../core/constants.js';
+import { SPAWN, POWERUP } from '../core/constants.js';
 
-/** A fixed pool of spinning coin pickups. */
+/**
+ * Coin pickups drawn with ONE InstancedMesh (a single draw call for the whole pool).
+ * Pickup uses the player's real x and a vertical check, so arcs over barriers can only be
+ * grabbed in the air, and the Magnet power-up can pull coins in from neighbouring lanes.
+ */
 export class CoinPool {
   constructor() {
-    this.items = [];
-    this._geometry = new THREE.TorusGeometry(0.32, 0.13, 8, 16);
+    const n = SPAWN.coinPoolSize;
+    this.count = n;
+    this._geometry = new THREE.CylinderGeometry(0.34, 0.34, 0.09, 20);
+    this._geometry.rotateX(Math.PI / 2); // face the camera
     this._material = new THREE.MeshStandardMaterial({
-      color: 0xf0c348, emissive: 0x4a3200, emissiveIntensity: 0.4, roughness: 0.35, metalness: 0.6,
+      color: 0xf6c542, emissive: 0x7a4a00, emissiveIntensity: 0.55, roughness: 0.28, metalness: 0.75,
     });
-    for (let i = 0; i < SPAWN.coinPoolSize; i++) this.items.push(this._create());
+    this.mesh = new THREE.InstancedMesh(this._geometry, this._material, n);
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = false;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+    this.x = new Float32Array(n);
+    this.y = new Float32Array(n);
+    this.z = new Float32Array(n);
+    this.spin = new Float32Array(n);
+    this.active = new Uint8Array(n);
+    this._dummy = new THREE.Object3D();
+    this._hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+    this.onCollect = null; // (x, y, z) => void
+    this.time = 0;
+    this.reset();
   }
 
-  _create() {
-    const mesh = new THREE.Mesh(this._geometry, this._material);
-    mesh.rotation.x = Math.PI / 2;
-    mesh.castShadow = true;
-    mesh.visible = false;
-    return { mesh, lane: 0, active: false, collected: false };
+  spawn(x, y, z) {
+    for (let i = 0; i < this.count; i++) {
+      if (this.active[i]) continue;
+      this.x[i] = x; this.y[i] = y; this.z[i] = z;
+      this.spin[i] = Math.random() * 6.28;
+      this.active[i] = 1;
+      return i;
+    }
+    return -1;
   }
 
-  spawn(lane, z, y = 1.1) {
-    const it = this.items.find((c) => !c.active);
-    if (!it) return null;
-    it.mesh.position.set(lane * LANE_WIDTH, y, z);
-    it.mesh.visible = true;
-    it.lane = lane;
-    it.active = true;
-    it.collected = false;
-    return it;
-  }
-
-  addTo(scene) { this.items.forEach((c) => scene.add(c.mesh)); }
+  addTo(scene) { scene.add(this.mesh); }
 
   /** Advance coins; returns how many were collected this frame. */
-  update(dt, distance, player) {
+  update(dt, distance, player, magnet = false) {
+    this.time += dt;
+    const px = player.position.x, py = player.position.y;
+    const top = py + (player.sliding ? 0.95 : 2.45);
     let collected = 0;
-    for (const c of this.items) {
-      if (!c.active) continue;
-      c.mesh.position.z += distance;
-      c.mesh.rotation.z += dt * 4;
-      const z = c.mesh.position.z;
+    const d = this._dummy;
 
-      if (!c.collected && z > -0.7 && z < 0.7 && c.lane === player.lane) {
-        c.collected = true;
-        collected++;
-        c.active = false;
-        c.mesh.visible = false;
-      } else if (z > SPAWN.recycleZ) {
-        c.active = false;
-        c.mesh.visible = false;
+    for (let i = 0; i < this.count; i++) {
+      if (!this.active[i]) continue;
+      const prevZ = this.z[i];
+      this.z[i] += distance;
+
+      // magnet: ease coins towards the player once they are close enough ahead
+      if (magnet && this.z[i] > -POWERUP.magnetRange * 1.6 && this.z[i] < 1) {
+        const k = 1 - Math.exp(-7 * dt);
+        this.x[i] += (px - this.x[i]) * k;
+        this.y[i] += (py + 1.1 - this.y[i]) * k;
       }
+
+      const z = this.z[i];
+      const reach = magnet ? 1.3 : 0.95;
+      const near = Math.abs(this.x[i] - px) < reach && this.y[i] > py - 0.35 && this.y[i] < top;
+      if (near && z > -0.85 && prevZ < 0.85) {
+        this.active[i] = 0;
+        collected++;
+        this.mesh.setMatrixAt(i, this._hidden);
+        this.onCollect?.(this.x[i], this.y[i], z);
+        continue;
+      }
+      if (z > SPAWN.recycleZ) {
+        this.active[i] = 0;
+        this.mesh.setMatrixAt(i, this._hidden);
+        continue;
+      }
+      d.position.set(this.x[i], this.y[i] + Math.sin(this.time * 3 + this.spin[i]) * 0.06, z);
+      d.rotation.set(0, this.time * 4 + this.spin[i], 0);
+      d.updateMatrix();
+      this.mesh.setMatrixAt(i, d.matrix);
     }
+    this.mesh.instanceMatrix.needsUpdate = true;
     return collected;
   }
 
   reset() {
-    for (const c of this.items) { c.active = false; c.mesh.visible = false; }
+    this.active.fill(0);
+    for (let i = 0; i < this.count; i++) this.mesh.setMatrixAt(i, this._hidden);
+    this.mesh.instanceMatrix.needsUpdate = true;
   }
 
-  dispose() {
-    this._geometry.dispose();
-    this._material.dispose();
-  }
+  dispose() { this._geometry.dispose(); this._material.dispose(); this.mesh.dispose(); }
 }

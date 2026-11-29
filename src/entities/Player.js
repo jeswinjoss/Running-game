@@ -1,178 +1,164 @@
 import * as THREE from 'three';
+import { Character } from './Character.js';
 import { LANE_WIDTH, PLAYER } from '../core/constants.js';
 
 /**
- * Procedural low-poly explorer. Player stays at z = 0; the world scrolls past.
- * Handles lane switching, jumping, sliding and the run cycle.
+ * Player controller: lane switching, jump / slide physics, input buffering and the
+ * visual shield. The player stays at z = 0 while the world scrolls past.
+ * All presentation is delegated to Character.
  */
-const DEFAULT_SKIN = { shirt: 0xc2562c, pants: 0x3b4a63, hat: 0x7a5a33, pack: 0x4f6b3a, skin: 0xe0ac80 };
-
 export class Player {
-  constructor(skin = DEFAULT_SKIN) {
-    this.group = new THREE.Group();   // world position (lane x, jump height y)
-    this.model = new THREE.Group();   // pose group (lean / slide rotation)
-    this.group.add(this.model);
+  constructor(skin) {
+    this.group = new THREE.Group();            // world position (lane x, jump height y)
+    this.character = new Character(skin);
+    this.group.add(this.character.root);
 
+    // shield bubble (hidden until a Shield power-up is collected)
+    this._shieldGeo = new THREE.SphereGeometry(1.55, 22, 16);
+    this._shieldMat = new THREE.MeshBasicMaterial({
+      color: 0x66ccff, transparent: true, opacity: 0.22, depthWrite: false,
+      blending: THREE.AdditiveBlending, fog: false,
+    });
+    this.shieldMesh = new THREE.Mesh(this._shieldGeo, this._shieldMat);
+    this.shieldMesh.position.y = 1.3;
+    this.shieldMesh.visible = false;
+    this.group.add(this.shieldMesh);
+
+    // optional hooks set by Game (sfx / particles)
+    this.onJump = null;
+    this.onLand = null;
+    this.onSlide = null;
+    this.onLane = null;
+
+    this.time = 0;
+    this.reset();
+  }
+
+  setSkin(skin) { this.character.setSkin(skin); }
+
+  get position() { return this.group.position; }
+  get height() { return this.group.position.y; }
+
+  /** Back to a clean standing state (used on every new run). Fixes stale vy / slide timers between runs. */
+  reset() {
+    this.group.position.set(0, 0, 0);
     this.lane = 0;
     this.targetX = 0;
     this.vy = 0;
     this.grounded = true;
     this.sliding = false;
     this.slideTimer = 0;
-    this.runTime = 0;
+    this.jumpBuf = 0;
+    this.slideBuf = 0;
     this.running = false;
-
-    this._geometries = [];
-    this._materials = [];
-    this._build(skin);
+    this.dead = false;
+    this.flicker = 0;
+    this._lateral = 0;
+    this.setShield(false);
+    this.character.root.visible = true;
+    this.character.setMode('idle');
   }
 
-  /** Live-recolour without rebuilding geometry. */
-  setSkin(skin) {
-    this.mats.shirt.color.set(skin.shirt);
-    this.mats.pants.color.set(skin.pants);
-    this.mats.hat.color.set(skin.hat);
-    this.mats.pack.color.set(skin.pack);
-    if (skin.skin) this.mats.skin.color.set(skin.skin);
+  start() {
+    this.running = true;
+    this.character.setMode('run');
   }
 
-  get position() { return this.group.position; }
-  get height() { return this.group.position.y; }
-
-  _mat(color) {
-    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true });
-    this._materials.push(m);
-    return m;
+  die() {
+    this.dead = true;
+    this.running = false;
+    this.sliding = false;
+    this.character.setMode('dead');
   }
 
-  _box(w, h, d, mat, y = 0) {
-    const g = new THREE.BoxGeometry(w, h, d);
-    this._geometries.push(g);
-    const mesh = new THREE.Mesh(g, mat);
-    mesh.position.y = y;
-    mesh.castShadow = true;
-    return mesh;
-  }
+  setShield(on) { this.shieldMesh.visible = on; }
 
-  _build(skinColors) {
-    const skin = this._mat(skinColors.skin);
-    const shirt = this._mat(skinColors.shirt);
-    const pants = this._mat(skinColors.pants);
-    const boots = this._mat(0x2b1d14);
-    const hatMat = this._mat(skinColors.hat);
-    const pack = this._mat(skinColors.pack);
-    this.mats = { skin, shirt, pants, hat: hatMat, pack };
-
-    this.model.add(this._box(0.8, 0.95, 0.45, shirt, 1.45));            // torso
-    const backpack = this._box(0.6, 0.7, 0.28, pack, 1.5);
-    backpack.position.z = 0.36;
-    this.model.add(backpack);
-
-    const headG = new THREE.SphereGeometry(0.28, 12, 10);
-    const brimG = new THREE.CylinderGeometry(0.46, 0.46, 0.05, 14);
-    const crownG = new THREE.CylinderGeometry(0.26, 0.3, 0.2, 12);
-    this._geometries.push(headG, brimG, crownG);
-    const head = new THREE.Mesh(headG, skin); head.position.y = 2.15;
-    const brim = new THREE.Mesh(brimG, hatMat); brim.position.y = 2.3;
-    const crown = new THREE.Mesh(crownG, hatMat); crown.position.y = 2.42;
-    [head, brim, crown].forEach((m) => { m.castShadow = true; this.model.add(m); });
-
-    // limbs hang from pivots so they swing from shoulder / hip
-    const makeLimb = (w, h, d, mat, x, y, tipMat) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(x, y, 0);
-      pivot.add(this._box(w, h, d, mat, -h / 2));
-      pivot.add(this._box(w * 1.05, h * 0.25, d * 1.2, tipMat, -h + h * 0.125));
-      this.model.add(pivot);
-      return pivot;
-    };
-    this.armL = makeLimb(0.22, 0.85, 0.24, shirt, -0.54, 1.85, skin);
-    this.armR = makeLimb(0.22, 0.85, 0.24, shirt, 0.54, 1.85, skin);
-    this.legL = makeLimb(0.3, 0.98, 0.32, pants, -0.2, 0.98, boots);
-    this.legR = makeLimb(0.3, 0.98, 0.32, pants, 0.2, 0.98, boots);
-  }
-
-  start() { this.running = true; }
-
-  moveLeft() { if (this.lane > -1) { this.lane--; this.targetX = this.lane * LANE_WIDTH; } }
-  moveRight() { if (this.lane < 1) { this.lane++; this.targetX = this.lane * LANE_WIDTH; } }
+  moveLeft() { if (this.dead) return; if (this.lane > -1) { this.lane--; this.targetX = this.lane * LANE_WIDTH; this.onLane?.(); } }
+  moveRight() { if (this.dead) return; if (this.lane < 1) { this.lane++; this.targetX = this.lane * LANE_WIDTH; this.onLane?.(); } }
 
   jump() {
-    if (!this.grounded) return;
+    if (this.dead) return;
+    if (!this.grounded) { this.jumpBuf = PLAYER.jumpBuffer; return; }   // buffered: fires on landing
     this.vy = PLAYER.jumpVelocity;
     this.grounded = false;
     this.sliding = false;
     this.slideTimer = 0;
+    this.onJump?.();
   }
 
   slide() {
-    if (!this.grounded) this.vy = Math.min(this.vy, PLAYER.fastFallVelocity); // fast-fall
+    if (this.dead) return;
+    if (!this.grounded) {
+      this.vy = Math.min(this.vy, PLAYER.fastFallVelocity);   // fast-fall
+      this.slideBuf = PLAYER.slideBuffer;                      // and slide as soon as we touch down
+      return;
+    }
+    this._beginSlide();
+  }
+
+  _beginSlide() {
+    if (!this.sliding) this.onSlide?.();
     this.sliding = true;
     this.slideTimer = PLAYER.slideDuration;
   }
 
   update(dt, speedRatio = 1) {
+    this.time += dt;
     const g = this.group;
 
-    // exponential smoothing = frame-rate independent lane switching
-    const prevX = g.position.x;
-    g.position.x += (this.targetX - g.position.x) * (1 - Math.exp(-PLAYER.laneLerp * dt));
-    const lateral = (g.position.x - prevX) / Math.max(dt, 1e-4);
+    if (!this.dead) {
+      // exponential smoothing = frame-rate independent lane switching
+      const prevX = g.position.x;
+      g.position.x += (this.targetX - g.position.x) * (1 - Math.exp(-PLAYER.laneLerp * dt));
+      this._lateral = (g.position.x - prevX) / Math.max(dt, 1e-4);
 
-    if (!this.grounded) {
-      this.vy -= PLAYER.gravity * dt;
-      g.position.y += this.vy * dt;
-      if (g.position.y <= 0) { g.position.y = 0; this.vy = 0; this.grounded = true; }
+      if (!this.grounded) {
+        this.vy -= PLAYER.gravity * dt;
+        g.position.y += this.vy * dt;
+        if (g.position.y <= 0) {
+          g.position.y = 0; this.vy = 0; this.grounded = true;
+          this.onLand?.();
+          if (this.slideBuf > 0) { this._beginSlide(); this.slideBuf = 0; }
+          if (this.jumpBuf > 0) { this.jumpBuf = 0; this.jump(); }
+        }
+      }
+      if (this.jumpBuf > 0) this.jumpBuf -= dt;
+      if (this.slideBuf > 0) this.slideBuf -= dt;
+
+      if (this.sliding) {
+        this.slideTimer -= dt;
+        if (this.slideTimer <= 0) this.sliding = false;
+      }
+    } else {
+      this._lateral *= 0.9;
     }
 
-    if (this.sliding) {
-      this.slideTimer -= dt;
-      if (this.slideTimer <= 0) this.sliding = false;
+    // pick the pose
+    let mode = 'idle';
+    if (this.dead) mode = 'dead';
+    else if (!this.grounded) mode = 'jump';
+    else if (this.sliding) mode = 'slide';
+    else if (this.running) mode = 'run';
+    this.character.setMode(mode);
+    this.character.update(dt, { speed: speedRatio, lateral: this._lateral, vy: this.vy });
+
+    // shield pulse + invulnerability flicker
+    if (this.shieldMesh.visible) {
+      const s = 1 + Math.sin(this.time * 5) * 0.03;
+      this.shieldMesh.scale.setScalar(s);
+      this._shieldMat.opacity = 0.18 + Math.sin(this.time * 3) * 0.05;
     }
-
-    this._animate(dt, lateral, speedRatio);
-  }
-
-  _animate(dt, lateral, speedRatio) {
-    const m = this.model;
-    const damp = 1 - Math.exp(-16 * dt);
-    const lerp = (a, b) => a + (b - a) * damp;
-
-    if (this.running) this.runTime += dt * 11 * Math.sqrt(speedRatio);
-    const s = Math.sin(this.runTime);
-    const swing = this.running ? 1 : 0;
-
-    let legAmp = 0.95 * swing, armAmp = 0.8 * swing;
-    let legBase = 0, armBase = 0;
-    let targetRotX = 0.12 * swing;   // slight forward lean
-    let targetY = 0;
-
-    if (!this.grounded) {            // jump: tuck legs, arms up
-      legAmp = 0.15; armAmp = 0.1;
-      legBase = 0.6; armBase = -2.4;
-      targetRotX = 0.05;
-    } else if (this.sliding) {       // slide: lean back, legs forward
-      legAmp = 0; armAmp = 0;
-      legBase = -1.45; armBase = -0.8;
-      targetRotX = 1.15;
-      targetY = 0.15;
-    } else if (this.running) {
-      targetY = Math.abs(Math.cos(this.runTime)) * 0.1; // bob
+    if (this.flicker > 0) {
+      this.flicker -= dt;
+      this.character.root.visible = Math.floor(this.time * 18) % 2 === 0 || this.flicker <= 0;
+    } else if (!this.character.root.visible) {
+      this.character.root.visible = true;
     }
-
-    this.legL.rotation.x = lerp(this.legL.rotation.x, legBase + s * legAmp);
-    this.legR.rotation.x = lerp(this.legR.rotation.x, legBase - s * legAmp);
-    this.armL.rotation.x = lerp(this.armL.rotation.x, armBase - s * armAmp);
-    this.armR.rotation.x = lerp(this.armR.rotation.x, armBase + s * armAmp);
-
-    m.rotation.x = lerp(m.rotation.x, targetRotX);
-    m.position.y = lerp(m.position.y, targetY);
-    m.rotation.z = lerp(m.rotation.z, THREE.MathUtils.clamp(-lateral * 0.04, -0.45, 0.45)); // bank
-    m.rotation.y = lerp(m.rotation.y, THREE.MathUtils.clamp(-lateral * 0.03, -0.4, 0.4));
   }
 
   dispose() {
-    this._geometries.forEach((g) => g.dispose());
-    this._materials.forEach((m) => m.dispose());
+    this.character.dispose();
+    this._shieldGeo.dispose();
+    this._shieldMat.dispose();
   }
 }
