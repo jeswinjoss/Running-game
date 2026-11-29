@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0f1d14" />
   <title>Temple Runner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
@@ -20,21 +23,94 @@
     <span id="fps">-- fps</span>
   </div>
 
-  <div id="start" class="screen">
-    <h1>Temple Runner</h1>
-    <p class="hint">Tap or press Space to run</p>
-    <p class="controls">
-      <span>&larr; &rarr; change lane</span>
-      <span>&uarr; jump</span>
-      <span>&darr; slide</span>
-    </p>
-    <p class="controls touch">Swipe in any direction on mobile</p>
+  <!-- ================= LOBBY ================= -->
+  <div id="lobby" class="screen lobby">
+    <nav class="tab-rail" id="tabRail">
+      <button class="tab active" data-panel="home">
+        <svg viewBox="0 0 24 24"><path d="M12 3 2 11h2v9h6v-6h4v6h6v-9h2z"/></svg>
+        <span>Home</span>
+      </button>
+      <button class="tab" data-panel="characters">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+        <span>Characters</span>
+      </button>
+      <button class="tab" data-panel="leaderboard">
+        <svg viewBox="0 0 24 24"><path d="M7 21V10M12 21V3M17 21v-7"/></svg>
+        <span>Leaderboard</span>
+      </button>
+      <button class="tab" data-panel="about">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 11h1.5v6H11"/></svg>
+        <span>About</span>
+      </button>
+      <button class="tab" data-panel="news">
+        <svg viewBox="0 0 24 24"><path d="M4 4h16v14l-4 2H4z"/><path d="M8 9h8M8 13h5"/></svg>
+        <span>What's new</span>
+      </button>
+    </nav>
+
+    <section class="panel active" id="panel-home">
+      <div class="home-copy">
+        <p class="eyebrow-free kicker">Lost jungle temple, three paths, no second chances</p>
+        <h1>Temple Runner</h1>
+        <p class="tagline">Run, slide and leap through the ruins. Chain coins, dodge the stonework, outrun your own best distance.</p>
+        <button class="btn primary big" id="playBtn">Play</button>
+        <p class="controls">
+          <span>&larr; &rarr; change lane</span>
+          <span>&uarr; jump</span>
+          <span>&darr; slide</span>
+        </p>
+        <p class="controls touch">Swipe in any direction to move</p>
+      </div>
+      <div class="preview-frame">
+        <canvas id="charPreview"></canvas>
+        <span class="preview-name" id="previewName">Explorer</span>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-characters">
+      <h2>Choose your runner</h2>
+      <p class="panel-sub">Every outfit runs the same &mdash; pick the one that feels like you.</p>
+      <div class="char-grid" id="charGrid"></div>
+    </section>
+
+    <section class="panel" id="panel-leaderboard">
+      <h2>Leaderboard</h2>
+      <p class="panel-sub">Your best runs on this device.</p>
+      <ol class="score-list" id="scoreList"></ol>
+    </section>
+
+    <section class="panel" id="panel-about">
+      <h2>About</h2>
+      <div class="glass-card about-card">
+        <div class="about-avatar">JJ</div>
+        <div class="about-body">
+          <h3>Jeswin Jose</h3>
+          <p class="about-role">Full-stack developer</p>
+          <p>Builds SaaS platforms that people actually want to keep open &mdash; from the database up to the pixels you're tapping right now. This temple is one of the smaller side-quests.</p>
+          <a class="about-link" href="https://www.jeswinjose.online" target="_blank" rel="noopener">
+            See more of the work
+            <svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-news">
+      <h2>What's new</h2>
+      <ul class="news-list">
+        <li><span class="news-tag">Latest</span><p>Lobby, character select and a local leaderboard &mdash; pick a runner and see how far you get.</p></li>
+        <li><span class="news-tag">Added</span><p>Three obstacle types: low barriers, overhead beams, and full lane blockers.</p></li>
+        <li><span class="news-tag">Added</span><p>Speed now climbs the further you run, up to a cap.</p></li>
+        <li><span class="news-tag">Added</span><p>Pause, resume and restart, mid-run.</p></li>
+      </ul>
+    </section>
   </div>
 
   <div id="pause" class="screen hidden">
     <h1>Paused</h1>
-    <button class="btn" id="resumeBtn">Resume</button>
+    <button class="btn primary" id="resumeBtn">Resume</button>
     <button class="btn ghost" id="restartFromPauseBtn">Restart</button>
+    <button class="btn ghost" id="menuFromPauseBtn">Back to menu</button>
   </div>
 
   <div id="gameover" class="screen hidden">
@@ -44,7 +120,9 @@
       <span id="finalDistance">Distance: 0m</span>
       <span id="finalCoins">Coins: 0</span>
     </p>
-    <button class="btn" id="restartBtn">Run again</button>
+    <p class="hint best" id="bestHint"></p>
+    <button class="btn primary" id="restartBtn">Run again</button>
+    <button class="btn ghost" id="menuFromGameoverBtn">Back to menu</button>
   </div>
 
   <script type="module" src="/src/main.js"></script>
