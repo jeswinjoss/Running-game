@@ -2,6 +2,8 @@ import { Game } from './core/Game.js';
 import { Leaderboard } from './core/Leaderboard.js';
 import { Profile, Goals } from './core/Storage.js';
 import { Sfx } from './core/Sfx.js';
+import { Music } from './core/Music.js';
+import { store } from './core/store.js';
 import { CHARACTERS, getCharacter, toHex } from './core/characters.js';
 import { CHANGELOG, APP_VERSION } from './core/changelog.js';
 import { POWERUP_KINDS } from './entities/Powerups.js';
@@ -16,12 +18,24 @@ function el(tag, cls, text) {
 const fmt = (n) => Math.floor(n).toLocaleString();
 
 /* ---------------- core objects ---------------- */
-const profile = new Profile();
+const profile = new Profile(store);
 const goals = new Goals(profile);
-const leaderboard = new Leaderboard();
+const leaderboard = new Leaderboard(store);
 const sfx = new Sfx();
 sfx.enabled = profile.get('sound');
 sfx.haptics = profile.get('haptics');
+const music = new Music(sfx);
+music.enabled = profile.get('music');
+
+// Browsers only allow audio after a user gesture: start the music on the first tap / key press.
+const AUDIO_EVENTS = ['pointerup', 'touchend', 'click', 'keydown'];
+function unlockAudio() {
+  if (!sfx.unlock()) return;
+  music.start();
+  AUDIO_EVENTS.forEach((e) => window.removeEventListener(e, unlockAudio));
+}
+AUDIO_EVENTS.forEach((e) => window.addEventListener(e, unlockAudio, { passive: true }));
+document.addEventListener('visibilitychange', () => (document.hidden ? music.suspend() : music.resume()));
 
 const game = new Game($('game'), { sfx, quality: profile.get('quality') });
 game.showFps(profile.get('showFps'));
@@ -103,20 +117,18 @@ $('drawerClose').addEventListener('click', closeDrawer);
 $('drawerBack').addEventListener('click', () => { sfx.click(); openView('menu'); });
 scrim.addEventListener('click', closeDrawer);
 document.querySelectorAll('.menu-row').forEach((b) => b.addEventListener('click', () => { sfx.click(); openView(b.dataset.view); }));
-drawer.querySelector('.drawer-body').id = 'drawerBody';
 $('versionLabel').textContent = `Temple Runner v${APP_VERSION}`;
 
 /* ---------------- characters ---------------- */
 const charGrid = $('charGrid');
-CHARACTERS.forEach((c) => {
+const thumbs = game.renderCharacterThumbs(CHARACTERS);   // one portrait render per runner, done once at startup
+CHARACTERS.forEach((c, i) => {
   const card = el('button', 'char-card');
   card.dataset.id = c.id;
-  card.append(el('span', 'pick', '\u2713'));
-  const sw = el('div', 'char-swatch');
-  sw.style.background = toHex(c.colors.shirt);
-  sw.style.setProperty('--hat', toHex(c.colors.hat));
-  sw.style.setProperty('--accent', toHex(c.colors.accent));
-  card.append(sw, el('h3', '', c.name), el('p', '', c.tag));
+  card.setAttribute('aria-label', `${c.name}: ${c.tag}`);
+  const thumb = thumbs[i];
+  thumb.className = 'char-thumb';
+  card.append(thumb, el('span', 'pick', '\u2713'), el('h3', '', c.name), el('p', '', c.tag));
   card.addEventListener('click', () => { sfx.click(); selectCharacter(c.id, true); });
   charGrid.appendChild(card);
 });
@@ -206,10 +218,12 @@ $('newsToast').addEventListener('click', (e) => {
 });
 
 /* ---------------- settings ---------------- */
-const setSound = $('setSound'), setHaptics = $('setHaptics'), setFps = $('setFps');
+const setMusic = $('setMusic'), setSound = $('setSound'), setHaptics = $('setHaptics'), setFps = $('setFps');
+setMusic.checked = profile.get('music');
 setSound.checked = profile.get('sound');
 setHaptics.checked = profile.get('haptics');
 setFps.checked = profile.get('showFps');
+setMusic.addEventListener('change', () => { profile.set('music', setMusic.checked); music.setEnabled(setMusic.checked); });
 setSound.addEventListener('change', () => { sfx.enabled = setSound.checked; profile.set('sound', setSound.checked); if (sfx.enabled) { sfx.unlock(); sfx.click(); } });
 setHaptics.addEventListener('change', () => { sfx.haptics = setHaptics.checked; profile.set('haptics', setHaptics.checked); sfx.vibrate(20); });
 setFps.addEventListener('change', () => { profile.set('showFps', setFps.checked); game.showFps(setFps.checked); });
@@ -221,8 +235,7 @@ paintQuality();
 
 $('resetBtn').addEventListener('click', () => {
   if (!confirm('Reset your treasure, stats, goals and leaderboard on this device?')) return;
-  profile.reset();
-  leaderboard.clear();
+  store.reset();
   location.reload();
 });
 
@@ -243,6 +256,7 @@ game.onScoreChange = (g) => {
     }
   }
   speedFx.style.opacity = Math.max(0, Math.min(1, (g.speed / 14 - 1.35) / 0.65)).toFixed(2);
+  music.setIntensity(g.speed / 14 - 1);
 };
 
 let fxKey = '';
@@ -277,11 +291,14 @@ game.onEvent = (type, data) => {
   else if (type === 'powerup') toast(data.label);
   else if (type === 'shield-break') toast('Shield broken!');
   else if (type === 'combo-up') toast(`Combo x${data}`);
+  else if (type === 'crash') music.setMode('lobby');   // the beat drops out as you crash
 };
 
 /* ---------------- flow ---------------- */
 function showLobby() {
   game.quitToMenu();
+  goals.refresh();
+  music.setMode('lobby'); music.setDuck(false); music.setIntensity(0);
   starting = false;
   screens.pause.classList.add('hidden');
   screens.gameover.classList.add('hidden');
@@ -294,6 +311,7 @@ function showLobby() {
 
 /** Start a run immediately (Restart / Run again). Makes sure every overlay is dismissed. */
 function startRun() {
+  music.setMode('run'); music.setDuck(false);
   screens.pause.classList.add('hidden');
   screens.gameover.classList.add('hidden');
   lobby.classList.add('hidden');
@@ -329,8 +347,8 @@ game.input
   .on('pause', () => { if (drawerOpen) closeDrawer(); });
 
 game.onStateChange = (evt, g) => {
-  if (evt === 'pause') screens.pause.classList.remove('hidden');
-  else if (evt === 'resume') screens.pause.classList.add('hidden');
+  if (evt === 'pause') { screens.pause.classList.remove('hidden'); music.setDuck(true); }
+  else if (evt === 'resume') { screens.pause.classList.add('hidden'); music.setDuck(false); }
   else if (evt === 'gameover') finishRun(g);
 };
 
