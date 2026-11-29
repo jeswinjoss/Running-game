@@ -1,136 +1,362 @@
 import { Game } from './core/Game.js';
-import { CharacterPreview } from './core/CharacterPreview.js';
 import { Leaderboard } from './core/Leaderboard.js';
-import { CHARACTERS, DEFAULT_CHARACTER_ID, getCharacter } from './core/characters.js';
+import { Profile, Goals } from './core/Storage.js';
+import { Sfx } from './core/Sfx.js';
+import { CHARACTERS, getCharacter, toHex } from './core/characters.js';
+import { CHANGELOG, APP_VERSION } from './core/changelog.js';
+import { POWERUP_KINDS } from './entities/Powerups.js';
 
-const canvas = document.getElementById('game');
-const lobby = document.getElementById('lobby');
-const hud = document.getElementById('hud');
-const screens = { pause: document.getElementById('pause'), gameover: document.getElementById('gameover') };
-
-const scoreEl = document.getElementById('score');
-const coinsEl = document.getElementById('coins');
-const distanceEl = document.getElementById('distance');
-const finalScoreEl = document.getElementById('finalScore');
-const finalDistanceEl = document.getElementById('finalDistance');
-const finalCoinsEl = document.getElementById('finalCoins');
-const bestHintEl = document.getElementById('bestHint');
-
-const game = new Game(canvas);
-const leaderboard = new Leaderboard();
-const preview = new CharacterPreview(document.getElementById('charPreview'));
-
-let selectedId = localStorage.getItem('temple-runner.character') || DEFAULT_CHARACTER_ID;
-
-/* ---------------- lobby tabs ---------------- */
-const tabs = [...document.querySelectorAll('.tab')];
-const panels = [...document.querySelectorAll('.panel')];
-
-function showTab(name) {
-  tabs.forEach((t) => t.classList.toggle('active', t.dataset.panel === name));
-  panels.forEach((p) => p.classList.toggle('active', p.id === `panel-${name}`));
-  if (name === 'leaderboard') renderLeaderboard();
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
 }
-tabs.forEach((t) => t.addEventListener('click', () => showTab(t.dataset.panel)));
+const fmt = (n) => Math.floor(n).toLocaleString();
 
-/* ---------------- character select ---------------- */
-const charGrid = document.getElementById('charGrid');
-const previewName = document.getElementById('previewName');
+/* ---------------- core objects ---------------- */
+const profile = new Profile();
+const goals = new Goals(profile);
+const leaderboard = new Leaderboard();
+const sfx = new Sfx();
+sfx.enabled = profile.get('sound');
+sfx.haptics = profile.get('haptics');
 
-function toHex(n) { return `#${n.toString(16).padStart(6, '0')}`; }
+const game = new Game($('game'), { sfx, quality: profile.get('quality') });
+game.showFps(profile.get('showFps'));
 
+const lobby = $('lobby');
+const hud = $('hud');
+const screens = { pause: $('pause'), gameover: $('gameover') };
+
+let selectedId = getCharacter(profile.get('character')).id;
+let lastStats = null;   // stats of the most recent run, used for goal progress display
+let starting = false;
+
+/* ---------------- lobby chips + badges ---------------- */
+function refreshChips() {
+  $('walletCoins').textContent = fmt(profile.get('wallet'));
+  $('bestScore').textContent = fmt(leaderboard.best());
+  const done = goals.list.filter((g) => goals.isDone(g.id)).length;
+  $('goalsCount').textContent = `${done}/${goals.list.length}`;
+}
+
+const hasUnseen = () => profile.get('lastSeenVersion') !== APP_VERSION;
+function refreshNewsBadges() {
+  const unseen = hasUnseen();
+  $('menuBadge').classList.toggle('hidden', !unseen);
+  $('newsDot').classList.toggle('hidden', !unseen);
+  if (!unseen) $('newsToast').classList.add('hidden');
+}
+function markNewsSeen() {
+  if (!hasUnseen()) return;
+  profile.set('lastSeenVersion', APP_VERSION);
+  refreshNewsBadges();
+}
+
+/* ---------------- gear drawer ---------------- */
+const drawer = $('drawer');
+const scrim = $('scrim');
+const menuBtn = $('menuBtn');
+const VIEW_TITLES = { menu: 'Menu', characters: 'Characters', leaderboard: 'Leaderboard', goals: 'Daily goals', news: "What's new", about: 'About', settings: 'Settings' };
+let drawerOpen = false;
+let currentView = 'menu';
+
+function openView(name) {
+  currentView = name;
+  document.querySelectorAll('.dview').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
+  $('drawerTitle').textContent = VIEW_TITLES[name];
+  $('drawerBack').classList.toggle('hidden', name === 'menu');
+  $('drawerBody')?.scrollTo?.(0, 0);
+  if (name === 'leaderboard') renderLeaderboard();
+  if (name === 'goals') renderGoals();
+  if (name === 'news') { renderNews(); markNewsSeen(); }
+}
+
+function openDrawer(view = 'menu') {
+  if (starting) return;
+  drawerOpen = true;
+  drawer.classList.add('open');
+  drawer.inert = false;
+  drawer.setAttribute('aria-hidden', 'false');
+  scrim.classList.add('on');
+  menuBtn.setAttribute('aria-expanded', 'true');
+  openView(view);
+  $('drawerClose').focus({ preventScroll: true });
+}
+
+function closeDrawer() {
+  if (!drawerOpen) return;
+  drawerOpen = false;
+  drawer.classList.remove('open');
+  drawer.inert = true;
+  drawer.setAttribute('aria-hidden', 'true');
+  scrim.classList.remove('on');
+  menuBtn.setAttribute('aria-expanded', 'false');
+  menuBtn.focus({ preventScroll: true });
+}
+drawer.inert = true;
+
+menuBtn.addEventListener('click', () => { sfx.unlock(); sfx.click(); drawerOpen ? closeDrawer() : openDrawer(); });
+$('drawerClose').addEventListener('click', closeDrawer);
+$('drawerBack').addEventListener('click', () => { sfx.click(); openView('menu'); });
+scrim.addEventListener('click', closeDrawer);
+document.querySelectorAll('.menu-row').forEach((b) => b.addEventListener('click', () => { sfx.click(); openView(b.dataset.view); }));
+drawer.querySelector('.drawer-body').id = 'drawerBody';
+$('versionLabel').textContent = `Temple Runner v${APP_VERSION}`;
+
+/* ---------------- characters ---------------- */
+const charGrid = $('charGrid');
 CHARACTERS.forEach((c) => {
-  const card = document.createElement('button');
-  card.className = 'char-card';
+  const card = el('button', 'char-card');
   card.dataset.id = c.id;
-  card.innerHTML = `
-    <span class="pick">&#10003;</span>
-    <div class="char-swatch" style="background:${toHex(c.colors.shirt)}"></div>
-    <h3>${c.name}</h3>
-    <p>${c.tag}</p>
-  `;
-  card.addEventListener('click', () => selectCharacter(c.id));
+  card.append(el('span', 'pick', '\u2713'));
+  const sw = el('div', 'char-swatch');
+  sw.style.background = toHex(c.colors.shirt);
+  sw.style.setProperty('--hat', toHex(c.colors.hat));
+  sw.style.setProperty('--accent', toHex(c.colors.accent));
+  card.append(sw, el('h3', '', c.name), el('p', '', c.tag));
+  card.addEventListener('click', () => { sfx.click(); selectCharacter(c.id, true); });
   charGrid.appendChild(card);
 });
 
-function selectCharacter(id) {
+function selectCharacter(id, celebrate = false) {
   selectedId = id;
-  localStorage.setItem('temple-runner.character', id);
-  const character = getCharacter(id);
+  profile.set('character', id);
+  const c = getCharacter(id);
   [...charGrid.children].forEach((card) => card.classList.toggle('selected', card.dataset.id === id));
-  preview.setSkin(character.colors);
-  previewName.textContent = character.name;
+  game.setCharacter(c, { celebrate });
+  $('previewName').textContent = c.name;
+  $('previewTag').textContent = c.tag;
 }
+function stepCharacter(dir) {
+  sfx.unlock(); sfx.click();
+  const i = CHARACTERS.findIndex((c) => c.id === selectedId);
+  selectCharacter(CHARACTERS[(i + dir + CHARACTERS.length) % CHARACTERS.length].id, true);
+}
+$('prevChar').addEventListener('click', () => stepCharacter(-1));
+$('nextChar').addEventListener('click', () => stepCharacter(1));
 selectCharacter(selectedId);
 
-/* ---------------- leaderboard ---------------- */
-const scoreList = document.getElementById('scoreList');
+/* ---------------- leaderboard / goals / news renderers ---------------- */
 function renderLeaderboard() {
-  scoreList.innerHTML = '';
-  if (leaderboard.entries.length === 0) {
-    scoreList.innerHTML = '<p class="score-empty">No runs yet &mdash; your first attempt sets the bar.</p>';
-    return;
-  }
+  const stats = $('lifeStats');
+  stats.replaceChildren();
+  [['Runs', profile.get('runs')], ['Distance', `${fmt(profile.get('totalDistance'))}m`], ['Coins', fmt(profile.get('totalCoins'))]].forEach(([label, value]) => {
+    const d = el('div'); d.append(el('b', '', String(value)), el('span', '', label)); stats.append(d);
+  });
+  const list = $('scoreList');
+  list.replaceChildren();
+  if (leaderboard.entries.length === 0) { list.append(el('p', 'score-empty', 'No runs yet \u2014 your first attempt sets the bar.')); return; }
   leaderboard.entries.forEach((e, i) => {
-    const li = document.createElement('li');
+    const li = el('li');
     const date = new Date(e.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    li.innerHTML = `
-      <span class="rank">#${i + 1}</span>
-      <span class="meta"><b>${e.score}</b><span>${e.distance}m &middot; ${e.coins} coins &middot; ${e.characterName} &middot; ${date}</span></span>
-    `;
-    scoreList.appendChild(li);
+    const meta = el('span', 'meta');
+    meta.append(el('b', '', fmt(e.score)), el('span', '', `${e.distance}m \u00b7 ${e.coins} coins \u00b7 ${e.characterName} \u00b7 ${date}`));
+    li.append(el('span', 'rank', `#${i + 1}`), meta);
+    list.append(li);
   });
 }
-renderLeaderboard();
+
+function renderGoals() {
+  const ul = $('goalList');
+  ul.replaceChildren();
+  goals.list.forEach((g) => {
+    const done = goals.isDone(g.id);
+    const li = el('li', done ? 'done' : '');
+    const top = el('div', 'goal-top');
+    top.append(el('span', '', (done ? '\u2713 ' : '') + g.label), el('em', '', `+${g.reward}`));
+    const bar = el('div', 'goal-bar'); const fill = el('i');
+    fill.style.width = `${Math.round(goals.progress(g, lastStats) * 100)}%`;
+    bar.append(fill);
+    li.append(top, bar);
+    ul.append(li);
+  });
+}
+
+const TAG_LABEL = { new: 'New', better: 'Better', fixed: 'Fixed' };
+function renderNews() {
+  const root = $('newsTimeline');
+  root.replaceChildren();
+  const unseen = hasUnseen();
+  CHANGELOG.forEach((rel, idx) => {
+    const latest = idx === 0;
+    const box = latest ? el('div', 'release latest') : el('details', 'release');
+    const head = el('div', 'release-head');
+    head.append(el('h3', '', `v${rel.version} \u00b7 ${rel.title}`));
+    if (rel.date) head.append(el('span', '', new Date(rel.date + 'T12:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })));
+    if (latest && unseen) head.append(el('span', 'flag', 'NEW'));
+    const ul = el('ul');
+    rel.items.forEach((it) => {
+      const li = el('li');
+      li.append(el('span', `news-tag ${it.tag}`, TAG_LABEL[it.tag] || 'New'), el('span', '', it.text));
+      ul.append(li);
+    });
+    if (latest) box.append(head, ul);
+    else { const s = el('summary'); s.append(head); box.append(s, ul); }
+    root.append(box);
+  });
+}
+
+$('newsToastText').textContent = `v${APP_VERSION} is here \u2014 see what's new`;
+$('newsToast').addEventListener('click', (e) => {
+  if (e.target.id === 'newsToastClose') { $('newsToast').classList.add('hidden'); return; }
+  openDrawer('news');
+});
+
+/* ---------------- settings ---------------- */
+const setSound = $('setSound'), setHaptics = $('setHaptics'), setFps = $('setFps');
+setSound.checked = profile.get('sound');
+setHaptics.checked = profile.get('haptics');
+setFps.checked = profile.get('showFps');
+setSound.addEventListener('change', () => { sfx.enabled = setSound.checked; profile.set('sound', setSound.checked); if (sfx.enabled) { sfx.unlock(); sfx.click(); } });
+setHaptics.addEventListener('change', () => { sfx.haptics = setHaptics.checked; profile.set('haptics', setHaptics.checked); sfx.vibrate(20); });
+setFps.addEventListener('change', () => { profile.set('showFps', setFps.checked); game.showFps(setFps.checked); });
+
+const qualityBtns = [...document.querySelectorAll('#setQuality button')];
+function paintQuality() { qualityBtns.forEach((b) => b.classList.toggle('on', b.dataset.q === profile.get('quality'))); }
+qualityBtns.forEach((b) => b.addEventListener('click', () => { profile.set('quality', b.dataset.q); game.setQuality(b.dataset.q); paintQuality(); }));
+paintQuality();
+
+$('resetBtn').addEventListener('click', () => {
+  if (!confirm('Reset your treasure, stats, goals and leaderboard on this device?')) return;
+  profile.reset();
+  leaderboard.clear();
+  location.reload();
+});
+
+/* ---------------- HUD ---------------- */
+const scoreEl = $('score'), coinsEl = $('coins'), distanceEl = $('distance'), comboEl = $('combo'), fxRow = $('fxRow'), toastEl = $('toast'), speedFx = $('speedFx');
+let comboShown = 1;
+
+game.onScoreChange = (g) => {
+  scoreEl.textContent = fmt(g.score);
+  coinsEl.textContent = g.coins;
+  distanceEl.textContent = `${g.stats.distance}m`;
+  if (g.mult !== comboShown) {
+    comboShown = g.mult;
+    comboEl.classList.toggle('hidden', g.mult <= 1);
+    if (g.mult > 1) {
+      comboEl.replaceChildren(document.createTextNode(`x${g.mult}`), el('small', '', 'COMBO'));
+      comboEl.style.animation = 'none'; void comboEl.offsetWidth; comboEl.style.animation = '';
+    }
+  }
+  speedFx.style.opacity = Math.max(0, Math.min(1, (g.speed / 14 - 1.35) / 0.65)).toFixed(2);
+};
+
+let fxKey = '';
+game.onFxChange = (fx) => {
+  const items = [];
+  if (fx.shield) items.push(['shield', 1]);
+  if (fx.magnet > 0) items.push(['magnet', fx.magnet / 8]);
+  if (fx.double > 0) items.push(['double', fx.double / 8]);
+  const key = items.map(([k, p]) => `${k}:${Math.round(p * 40)}`).join('|');
+  if (key === fxKey) return;
+  fxKey = key;
+  fxRow.replaceChildren(...items.map(([kind, p]) => {
+    const def = POWERUP_KINDS[kind];
+    const d = el('div', 'fx', def.label);
+    d.style.setProperty('--c', toHex(def.color));
+    d.style.setProperty('--p', `${Math.round(p * 100)}%`);
+    return d;
+  }));
+};
+
+let toastTimer = 0;
+function toast(text) {
+  toastEl.textContent = text;
+  toastEl.classList.remove('show');
+  void toastEl.offsetWidth;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+}
+game.onEvent = (type, data) => {
+  if (type === 'milestone') toast(`${data} m!  +100`);
+  else if (type === 'near') toast(data > 1 ? 'Close calls!' : 'Close call!');
+  else if (type === 'powerup') toast(data.label);
+  else if (type === 'shield-break') toast('Shield broken!');
+  else if (type === 'combo-up') toast(`Combo x${data}`);
+};
 
 /* ---------------- flow ---------------- */
 function showLobby() {
   game.quitToMenu();
-  lobby.classList.remove('hidden');
+  starting = false;
   screens.pause.classList.add('hidden');
   screens.gameover.classList.add('hidden');
   hud.classList.add('hidden');
-  preview.start();
+  lobby.classList.remove('hidden');
+  fxKey = ''; fxRow.replaceChildren(); comboShown = 1; comboEl.classList.add('hidden'); speedFx.style.opacity = 0;
+  refreshChips();
+  refreshNewsBadges();
 }
 
+/** Start a run immediately (Restart / Run again). Makes sure every overlay is dismissed. */
 function startRun() {
+  screens.pause.classList.add('hidden');
+  screens.gameover.classList.add('hidden');
   lobby.classList.add('hidden');
   hud.classList.remove('hidden');
-  preview.stop();
+  fxKey = ''; fxRow.replaceChildren(); comboShown = 1; comboEl.classList.add('hidden');
   game.setCharacter(getCharacter(selectedId));
   game.start();
 }
 
-document.getElementById('playBtn').addEventListener('click', startRun);
+/** From the lobby: the avatar sprints off and the camera pushes in, then the run begins. */
+function play() {
+  if (starting || game.state !== 'ready') return;
+  starting = true;
+  sfx.unlock(); sfx.click();
+  closeDrawer();
+  lobby.classList.add('hidden');
+  game.lobby.playIntro(() => { starting = false; startRun(); });
+}
 
-game.onScoreChange = (g) => {
-  scoreEl.textContent = g.score;
-  coinsEl.textContent = g.coins;
-  distanceEl.textContent = `${Math.floor(g.distance)}m`;
-};
+$('playBtn').addEventListener('click', play);
+$('pauseBtn').addEventListener('click', () => game.togglePause());
+$('resumeBtn').addEventListener('click', () => game.togglePause());
+$('restartFromPauseBtn').addEventListener('click', startRun);
+$('restartBtn').addEventListener('click', startRun);
+$('menuFromPauseBtn').addEventListener('click', showLobby);
+$('menuFromGameoverBtn').addEventListener('click', showLobby);
+
+game.input
+  .on('start', () => {
+    if (game.state === 'ready' && !drawerOpen) play();
+    else if (game.state === 'gameover') startRun();
+  })
+  .on('pause', () => { if (drawerOpen) closeDrawer(); });
 
 game.onStateChange = (evt, g) => {
   if (evt === 'pause') screens.pause.classList.remove('hidden');
   else if (evt === 'resume') screens.pause.classList.add('hidden');
-  else if (evt === 'gameover') {
-    finalScoreEl.textContent = `Score: ${g.score}`;
-    finalDistanceEl.textContent = `Distance: ${Math.floor(g.distance)}m`;
-    finalCoinsEl.textContent = `Coins: ${g.coins}`;
-    const madeList = leaderboard.submit({ score: g.score, distance: g.distance, coins: g.coins, characterName: g.characterName });
-    bestHintEl.textContent = madeList ? 'New leaderboard entry!' : `Best so far: ${leaderboard.best()}`;
-    hud.classList.add('hidden');
-    screens.gameover.classList.remove('hidden');
-  }
+  else if (evt === 'gameover') finishRun(g);
 };
 
-document.getElementById('pauseBtn').addEventListener('click', () => game.togglePause());
-document.getElementById('resumeBtn').addEventListener('click', () => game.togglePause());
-document.getElementById('restartFromPauseBtn').addEventListener('click', startRun);
-document.getElementById('restartBtn').addEventListener('click', startRun);
-document.getElementById('menuFromPauseBtn').addEventListener('click', showLobby);
-document.getElementById('menuFromGameoverBtn').addEventListener('click', showLobby);
+function finishRun(g) {
+  const s = g.stats;
+  lastStats = { ...s };
+  const result = leaderboard.submit({ score: s.score, distance: s.distance, coins: s.coins, characterName: g.characterName });
+  profile.addRun({ coins: s.coins, distance: s.distance });
+  const completed = goals.evaluate(s);   // credits bonus treasure for completed goals
 
-window.addEventListener('resize', () => preview.resize());
+  $('finalScore').textContent = fmt(s.score);
+  $('finalDistance').textContent = `${s.distance}m`;
+  $('finalCoins').textContent = s.coins;
+  $('finalNear').textContent = s.near;
+  $('recordBadge').classList.toggle('hidden', !(result.isBest && s.score > 0));
+  $('bestHint').textContent = result.rank > 0 ? `Leaderboard rank #${result.rank} \u00b7 Best: ${fmt(leaderboard.best())}` : `Best so far: ${fmt(leaderboard.best())}`;
+  const list = $('goalsDone');
+  list.replaceChildren(...completed.map((c) => el('li', '', `Goal complete: ${c.label}  (+${c.reward})`)));
+  if (completed.length) sfx.goal();
 
+  hud.classList.add('hidden');
+  screens.gameover.classList.remove('hidden');
+  refreshChips();
+}
+
+/* ---------------- boot ---------------- */
+$('newsToast').classList.toggle('hidden', !hasUnseen());
 showLobby();
 game.run();
