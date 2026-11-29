@@ -5,8 +5,10 @@ import { LANE_WIDTH, PLAYER } from '../core/constants.js';
  * Procedural low-poly explorer. Player stays at z = 0; the world scrolls past.
  * Handles lane switching, jumping, sliding and the run cycle.
  */
+const DEFAULT_SKIN = { shirt: 0xc2562c, pants: 0x3b4a63, hat: 0x7a5a33, pack: 0x4f6b3a, skin: 0xe0ac80 };
+
 export class Player {
-  constructor() {
+  constructor(skin = DEFAULT_SKIN) {
     this.group = new THREE.Group();   // world position (lane x, jump height y)
     this.model = new THREE.Group();   // pose group (lean / slide rotation)
     this.group.add(this.model);
@@ -22,7 +24,16 @@ export class Player {
 
     this._geometries = [];
     this._materials = [];
-    this._build();
+    this._build(skin);
+  }
+
+  /** Live-recolour without rebuilding geometry. */
+  setSkin(skin) {
+    this.mats.shirt.color.set(skin.shirt);
+    this.mats.pants.color.set(skin.pants);
+    this.mats.hat.color.set(skin.hat);
+    this.mats.pack.color.set(skin.pack);
+    if (skin.skin) this.mats.skin.color.set(skin.skin);
   }
 
   get position() { return this.group.position; }
@@ -43,13 +54,14 @@ export class Player {
     return mesh;
   }
 
-  _build() {
-    const skin = this._mat(0xe0ac80);
-    const shirt = this._mat(0xc2562c);
-    const pants = this._mat(0x3b4a63);
+  _build(skinColors) {
+    const skin = this._mat(skinColors.skin);
+    const shirt = this._mat(skinColors.shirt);
+    const pants = this._mat(skinColors.pants);
     const boots = this._mat(0x2b1d14);
-    const hatMat = this._mat(0x7a5a33);
-    const pack = this._mat(0x4f6b3a);
+    const hatMat = this._mat(skinColors.hat);
+    const pack = this._mat(skinColors.pack);
+    this.mats = { skin, shirt, pants, hat: hatMat, pack };
 
     this.model.add(this._box(0.8, 0.95, 0.45, shirt, 1.45));            // torso
     const backpack = this._box(0.6, 0.7, 0.28, pack, 1.5);
