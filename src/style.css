@@ -17,9 +17,28 @@ html, body {
   display: block; touch-action: none;
 }
 #hud {
-  position: fixed; top: env(safe-area-inset-top, 0px); left: 0;
-  padding: 10px 14px; color: var(--sandstone);
-  font-size: 12px; opacity: .7; pointer-events: none;
+  position: fixed; top: env(safe-area-inset-top, 0px); left: 0; right: 0;
+  display: flex; align-items: flex-start; justify-content: space-between;
+  padding: 14px 16px; color: var(--sandstone);
+  pointer-events: none; z-index: 5;
+}
+#hud.hidden { display: none; }
+.hud-row { display: flex; gap: 18px; }
+.stat {
+  display: flex; flex-direction: column; align-items: flex-start;
+  background: rgba(15, 29, 20, .55); border-radius: 10px; padding: 6px 12px;
+  backdrop-filter: blur(2px);
+}
+.stat .label { font-size: .65rem; letter-spacing: .04em; opacity: .75; }
+.stat span:last-child { font-size: 1.1rem; font-weight: 700; }
+#pauseBtn {
+  pointer-events: auto; border: none; border-radius: 50%;
+  width: 40px; height: 40px; background: rgba(15, 29, 20, .55);
+  color: var(--sandstone); font-size: .9rem; cursor: pointer;
+}
+#fps {
+  position: absolute; bottom: -36px; right: 16px;
+  font-size: 11px; opacity: .55;
 }
 .screen {
   position: fixed; inset: 0; z-index: 10;
@@ -42,4 +61,12 @@ html, body {
   .controls:not(.touch) { display: none; }
   .controls.touch { display: flex; }
 }
+.btn {
+  pointer-events: auto; border: none; border-radius: 10px;
+  padding: 12px 28px; font-size: 1.05rem; font-weight: 700;
+  background: var(--lichen); color: #142313; cursor: pointer;
+}
+.btn.ghost { background: transparent; color: var(--sandstone); border: 1px solid rgba(232,217,176,.4); }
+#pause, #gameover { pointer-events: none; }
+#pause *, #gameover * { pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { .screen { transition: none; } }
