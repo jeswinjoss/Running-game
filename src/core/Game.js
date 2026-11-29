@@ -1,25 +1,33 @@
 import * as THREE from 'three';
 import { Input } from './Input.js';
 import { CameraRig } from './CameraRig.js';
+import { LobbyScene } from './LobbyScene.js';
+import { Sfx } from './Sfx.js';
 import { Player } from '../entities/Player.js';
+import { ParticleSystem } from '../entities/Particles.js';
+import { POWERUP_KINDS } from '../entities/Powerups.js';
 import { Environment } from '../world/Environment.js';
 import { Spawner } from '../world/Spawner.js';
-import { RUN, SCORE } from './constants.js';
+import { RUN, SCORE, POWERUP, COMBO, MILESTONE_STEP } from './constants.js';
+
+const DEATH_TIME = 0.9; // seconds of slow-motion tumble before the Game over screen
 
 export class Game {
-  constructor(canvas) {
+  constructor(canvas, { sfx = new Sfx(), quality = 'auto' } = {}) {
     this.canvas = canvas;
-    this.state = 'ready'; // ready | running | paused | gameover
-    this.speed = RUN.baseSpeed;
-    this.distance = 0;
-    this.coins = 0;
-    this.score = 0;
+    this.sfx = sfx;
+    this.state = 'ready'; // ready (lobby) | running | paused | dying | gameover
+    this.characterName = 'Explorer';
 
-    this.onScoreChange = null; // set by main.js
+    // callbacks, wired up by main.js
+    this.onScoreChange = null;   // (game) => void       only when a displayed number changes
+    this.onStateChange = null;   // (evt, game) => void  start | pause | resume | gameover
+    this.onEvent = null;         // (type, data) => void combo-up | combo-lost | near | milestone | powerup | shield-break
+    this.onFxChange = null;      // (fx) => void         power-up timers, ~10 Hz
 
     const isMobile = matchMedia('(pointer: coarse)').matches;
+    this.isMobile = isMobile;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -27,14 +35,17 @@ export class Game {
     this.renderer.toneMappingExposure = 1.05;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 220);
+    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 260);
 
     this.env = new Environment(this.scene);
-    this.spawner = new Spawner(this.scene, this.env.shared);
+    this.spawner = new Spawner(this.scene, this.env.shared, this.env.glowTex);
     this.player = new Player();
-    this.characterName = 'Explorer';
     this.scene.add(this.player.group);
     this.cameraRig = new CameraRig(this.camera);
+    this.particles = new ParticleSystem(this.scene, this.env.glowTex, isMobile ? 160 : 260, 0.4);
+    this.lobby = new LobbyScene(canvas);
+
+    this._wireEntities();
 
     this.input = new Input(canvas);
     this.input
@@ -46,121 +57,336 @@ export class Game {
 
     this.clock = new THREE.Clock();
     this.fpsEl = document.getElementById('fps');
-    this._fpsFrames = 0;
-    this._fpsTime = 0;
+    this._pf = { frames: 0, time: 0, lastAdapt: 0 };
+    this.resScale = 1;
+    this.setQuality(quality);
 
     this._onResize = this._onResize.bind(this);
+    this._onVisibility = this._onVisibility.bind(this);
     window.addEventListener('resize', this._onResize);
     window.addEventListener('orientationchange', this._onResize);
+    document.addEventListener('visibilitychange', this._onVisibility);
     this._onResize();
 
+    this._reset();
     this._loop = this._loop.bind(this);
   }
 
-  setCharacter(character) {
+  /* ---------------------------- wiring ---------------------------- */
+
+  _wireEntities() {
+    const p = this.player;
+    p.onJump = () => this.sfx.jump();
+    p.onLane = () => this.sfx.lane();
+    p.onSlide = () => {
+      this.sfx.slide();
+      this.particles.burst(p.position.x, 0.15, 0.2, 0xd9ccaa, 8, 2.5, 0.5, -2, 0.4);
+    };
+    p.onLand = () => {
+      this.sfx.land();
+      this.particles.burst(p.position.x, 0.12, 0.2, 0xd9ccaa, 8, 2.8, 0.5, -3, 0.5);
+    };
+    this.spawner.coins.onCollect = (x, y, z) => this._collectCoin(x, y, z);
+    this.spawner.powerups.onCollect = (kind, x, y, z) => this._collectPowerup(kind, x, y, z);
+  }
+
+  /* ---------------------------- public API ---------------------------- */
+
+  setCharacter(character, { celebrate = false } = {}) {
     this.characterName = character.name;
     this.player.setSkin(character.colors);
+    this.lobby.setSkin(character.colors, celebrate);
   }
 
+  setQuality(mode) {
+    this.quality = mode;
+    const dpr = window.devicePixelRatio || 1;
+    this.maxPR = mode === 'low' ? 1 : mode === 'high' ? Math.min(dpr, 2) : Math.min(dpr, this.isMobile ? 1.5 : 2);
+    this.resScale = 1;
+    this.env.setShadows(mode !== 'low');
+    this.env.setEffects(mode !== 'low');
+    this._applyPixelRatio();
+  }
+
+  showFps(on) { if (this.fpsEl) this.fpsEl.hidden = !on; }
+
+  /** Begin a fresh run (also used by Restart / Run again, from any state). */
   start() {
-    if (this.state === 'running') return;
-    if (this.state === 'gameover' || this.state === 'ready') this._reset();
+    this._reset();
+    this.lobby.leave();
     this.state = 'running';
     this.player.start();
+    this._emit('start');
   }
 
-  /** Abandon the current run (used by "back to menu") without counting it as a loss. */
+  /** Abandon the current run and go back to the lobby view. */
   quitToMenu() {
     this.state = 'ready';
     this._reset();
+    this.lobby.enter();
   }
 
   togglePause() {
     if (this.state === 'running') { this.state = 'paused'; this._emit('pause'); }
-    else if (this.state === 'paused') { this.state = 'running'; this._emit('resume'); }
+    else if (this.state === 'paused') { this.state = 'running'; this.clock.getDelta(); this._emit('resume'); }
   }
+
+  run() { this.renderer.setAnimationLoop(this._loop); }
+
+  /* ---------------------------- run state ---------------------------- */
 
   _reset() {
     this.distance = 0;
     this.coins = 0;
     this.score = 0;
+    this.scoreF = 0;
     this.speed = RUN.baseSpeed;
+    this.chain = 0;
+    this.comboTimer = 0;
+    this.mult = 1;
+    this.fx = { shield: false, magnet: 0, double: 0, invuln: 0 };
+    this.stats = { coins: 0, distance: 0, near: 0, maxCombo: 1, powerups: 0, shieldSaves: 0, score: 0 };
+    this.nextMilestone = MILESTONE_STEP;
+    this.deathTimer = 0;
+    this._dustT = 0;
+    this._fxAcc = 0;
+    this._shown = { score: -1, coins: -1, dist: -1, mult: -1 };
     this.spawner.reset();
-    this.player.group.position.set(0, 0, 0);
-    this.player.lane = 0;
-    this.player.targetX = 0;
-    this.player.sliding = false;
-    this.player.grounded = true;
-    this._updateScore();
-  }
-
-  _die() {
-    this.state = 'gameover';
-    this._emit('gameover');
+    this.player.reset();
+    this.particles.clear();
+    this.cameraRig.snap(0);
+    this._emitScore();
+    this._emitFx(true);
   }
 
   _emit(evt) { if (this.onStateChange) this.onStateChange(evt, this); }
+  _evt(type, data) { if (this.onEvent) this.onEvent(type, data); }
 
-  _updateScore() {
-    this.score = Math.floor(this.distance) * SCORE.perMetre + this.coins * SCORE.perCoin;
+  _emitScore() {
+    this.score = Math.floor(this.scoreF);
+    const d = Math.floor(this.distance);
+    const s = this._shown;
+    if (s.score === this.score && s.coins === this.coins && s.dist === d && s.mult === this.mult) return;
+    s.score = this.score; s.coins = this.coins; s.dist = d; s.mult = this.mult;
+    this.stats.score = this.score; this.stats.coins = this.coins; this.stats.distance = d;
     if (this.onScoreChange) this.onScoreChange(this);
   }
 
-  run() {
-    this.renderer.setAnimationLoop(this._loop);
+  _emitFx(force = false) {
+    if (this.onFxChange && (force || this._fxAcc >= 0.1)) { this._fxAcc = 0; this.onFxChange(this.fx); }
+  }
+
+  _calcMult() { return Math.min(COMBO.max, 1 + Math.floor(this.chain / COMBO.coinsPerStep)); }
+
+  _bumpChain(by) {
+    this.chain += by;
+    this.comboTimer = COMBO.window;
+    const m = this._calcMult();
+    if (m !== this.mult) {
+      const up = m > this.mult;
+      this.mult = m;
+      this.stats.maxCombo = Math.max(this.stats.maxCombo, m);
+      if (up) this._evt('combo-up', m);
+    }
+  }
+
+  _collectCoin(x, y, z) {
+    this.coins++;
+    this._bumpChain(1);
+    this.scoreF += SCORE.perCoin * this.mult * (this.fx.double > 0 ? 2 : 1);
+    this.particles.burst(x, y, z, 0xffd24a, 6, 3, 0.45, -5, 0.6);
+    this.sfx.coin(this.chain % 8);
+  }
+
+  _collectPowerup(kind, x, y, z) {
+    const def = POWERUP_KINDS[kind];
+    if (kind === 'shield') { this.fx.shield = true; this.player.setShield(true); }
+    else if (kind === 'magnet') this.fx.magnet = POWERUP.duration;
+    else this.fx.double = POWERUP.duration;
+    this.stats.powerups++;
+    this.particles.burst(x, y, z, def.color, 26, 5, 0.8, -1, 0.5);
+    this.cameraRig.kick(3);
+    this.sfx.powerup();
+    this._evt('powerup', { kind, label: def.label });
+    this._emitFx(true);
+  }
+
+  _onNear(n) {
+    this.stats.near += n;
+    this._bumpChain(COMBO.nearBonus * n);
+    this.scoreF += SCORE.nearMiss * this.mult * n;
+    this.cameraRig.kick(2);
+    this.sfx.near();
+    this._evt('near', n);
+  }
+
+  _shieldSave(obstacle) {
+    this.fx.shield = false;
+    this.fx.invuln = 1.4;
+    this.player.setShield(false);
+    this.player.flicker = 1.4;
+    this.stats.shieldSaves++;
+    this.spawner.obstacles.destroy(obstacle);
+    const g = obstacle.group.position;
+    this.particles.burst(g.x, 1.3, g.z, 0x66ccff, 30, 6, 0.8, -4, 0.6);
+    this.particles.burst(g.x, 1.0, g.z, 0xb3a98a, 22, 5, 0.9, -9, 0.4);
+    this.cameraRig.shake(0.55);
+    this.sfx.shieldBreak();
+    this._evt('shield-break');
+    this._emitFx(true);
+  }
+
+  _die() {
+    this.state = 'dying';
+    this.deathTimer = 0;
+    this.player.die();
+    this.chain = 0; this.mult = 1;
+    const p = this.player.position;
+    this.particles.burst(p.x, 1.2, 0, 0xff6a3a, 36, 6, 0.8, -5, 0.6);
+    this.particles.burst(p.x, 1.0, 0, 0xffd9a0, 18, 4, 0.7, -3, 0.5);
+    this.cameraRig.shake(1);
+    this.cameraRig.kick(-3);
+    this.sfx.crash();
   }
 
   _onResize() {
     const w = window.innerWidth, h = window.innerHeight;
-    this.renderer.setSize(w, h, false);
+    this._applyPixelRatio();
     this.camera.aspect = w / h;
     // portrait phones: widen vertical FOV so all three lanes stay visible
     this.cameraRig.baseFov = w / h < 0.8 ? 78 : 62;
     this.camera.updateProjectionMatrix();
+    this.lobby.resize(w, h);
   }
 
+  _applyPixelRatio() {
+    this.renderer.setPixelRatio(this.maxPR * this.resScale);
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+  }
+
+  _onVisibility() {
+    if (document.hidden && this.state === 'running') this.togglePause();
+  }
+
+  /** FPS counter + automatic resolution scaling ('auto' quality) for devices that struggle. */
+  _perf(rawDt) {
+    const pf = this._pf;
+    pf.frames++;
+    pf.time += Math.min(rawDt, 0.25);
+    if (pf.time < 1) return;
+    const fps = pf.frames / pf.time;
+    pf.frames = 0; pf.time = 0;
+    if (this.fpsEl && !this.fpsEl.hidden) this.fpsEl.textContent = `${Math.round(fps)} fps`;
+    if (this.quality !== 'auto' || document.hidden) return;
+    const now = performance.now();
+    if (fps < 42 && this.resScale > 0.65 && now - pf.lastAdapt > 2500) {
+      this.resScale = Math.max(0.65, this.resScale * 0.87);
+      pf.lastAdapt = now;
+      this._applyPixelRatio();
+    } else if (fps > 58 && this.resScale < 1 && now - pf.lastAdapt > 6000) {
+      this.resScale = Math.min(1, this.resScale * 1.08);
+      pf.lastAdapt = now;
+      this._applyPixelRatio();
+    }
+  }
+
+  /* ---------------------------- frame ---------------------------- */
+
   _loop() {
-    const dt = Math.min(this.clock.getDelta(), 0.05); // clamp tab-switch spikes
+    const raw = this.clock.getDelta();
+    const dt = Math.min(raw, 0.05); // clamp tab-switch spikes
+    this._perf(raw);
+
+    if (this.state === 'ready') {
+      this.lobby.update(dt);
+      this.renderer.render(this.lobby.scene, this.lobby.camera);
+      return;
+    }
+
+    if (this.state !== 'paused') this._step(dt);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  _step(dt) {
     const speedRatio = this.speed / RUN.baseSpeed;
-    const isRunning = this.state === 'running';
-    const travel = isRunning ? this.speed * dt : 0;
+    const running = this.state === 'running';
+    const dying = this.state === 'dying';
+    let travel = 0;
+    if (running) travel = this.speed * dt;
+    else if (dying) { const k = Math.max(0, 1 - this.deathTimer / DEATH_TIME); travel = this.speed * dt * k * k; } // world coasts to a halt
 
-    this.env.update(travel);
+    this.env.update(travel, dt, this.distance, this.camera);
 
-    if (isRunning) {
-      const { hit, coinsCollected } = this.spawner.update(dt, travel, this.player);
+    if (running) {
+      const fx = this.fx;
+      if (fx.magnet > 0) fx.magnet = Math.max(0, fx.magnet - dt);
+      if (fx.double > 0) fx.double = Math.max(0, fx.double - dt);
+      if (fx.invuln > 0) fx.invuln = Math.max(0, fx.invuln - dt);
+      if (this.comboTimer > 0) {
+        this.comboTimer -= dt;
+        if (this.comboTimer <= 0 && this.chain > 0) {
+          this.chain = 0;
+          if (this.mult > 1) this._evt('combo-lost');
+          this.mult = 1;
+        }
+      }
+
+      const { hit, near } = this.spawner.update(dt, travel, this.player, {
+        speedRatio, distance: this.distance, magnet: fx.magnet > 0, ignoreHits: fx.invuln > 0,
+      });
+      if (near) this._onNear(near);
+
       if (hit) {
-        this._die();
-      } else {
+        if (fx.shield) this._shieldSave(hit);
+        else this._die();
+      }
+
+      if (this.state === 'running') {
         this.distance += travel;
-        this.coins += coinsCollected;
+        this.scoreF += travel * SCORE.perMetre * (fx.double > 0 ? 2 : 1);
         this.speed = Math.min(RUN.maxSpeed, RUN.baseSpeed + this.distance * RUN.speedPerDistance);
-        this._updateScore();
+        while (this.distance >= this.nextMilestone) {
+          this.scoreF += SCORE.milestone;
+          this._evt('milestone', this.nextMilestone);
+          this.sfx.milestone();
+          this.cameraRig.kick(3);
+          this.nextMilestone += MILESTONE_STEP;
+        }
+        // running dust
+        this._dustT -= dt;
+        if (this._dustT <= 0 && this.player.grounded && !this.player.sliding) {
+          this._dustT = 0.085;
+          this.particles.burst(this.player.position.x, 0.1, 0.35, 0xcfc29a, 1, 1.4, 0.5, -1, 0.5);
+        }
+        this._emitScore();
+        this._fxAcc += dt;
+        this._emitFx();
+      }
+    } else if (dying) {
+      this.deathTimer += dt;
+      if (this.deathTimer >= DEATH_TIME) {
+        this.state = 'gameover';
+        this.stats.distance = Math.floor(this.distance);
+        this.stats.score = Math.floor(this.scoreF);
+        this._emit('gameover');
       }
     }
 
-    if (this.state !== 'paused') {
-      this.player.update(dt, speedRatio);
-      this.cameraRig.update(dt, this.player, speedRatio);
-    }
-    this.renderer.render(this.scene, this.camera);
-
-    this._fpsFrames++;
-    this._fpsTime += dt;
-    if (this._fpsTime >= 0.5) {
-      this.fpsEl.textContent = `${Math.round(this._fpsFrames / this._fpsTime)} fps`;
-      this._fpsFrames = 0;
-      this._fpsTime = 0;
-    }
+    this.player.update(dt, speedRatio);
+    this.cameraRig.update(dt, this.player, speedRatio);
+    this.particles.update(dt, travel);
   }
 
   dispose() {
     this.renderer.setAnimationLoop(null);
     window.removeEventListener('resize', this._onResize);
     window.removeEventListener('orientationchange', this._onResize);
+    document.removeEventListener('visibilitychange', this._onVisibility);
     this.input.dispose();
     this.player.dispose();
     this.spawner.dispose();
+    this.particles.dispose();
+    this.lobby.dispose();
     this.env.dispose();
     this.renderer.dispose();
   }

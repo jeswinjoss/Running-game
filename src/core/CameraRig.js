@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-/** Smooth third-person chase camera. */
+/** Smooth third-person chase camera with screen-shake and a speed-driven FOV. */
 export class CameraRig {
   constructor(camera) {
     this.camera = camera;
@@ -11,6 +11,9 @@ export class CameraRig {
     this._targetPos = new THREE.Vector3();
     this._targetLook = new THREE.Vector3();
     this.baseFov = 62;
+    this.trauma = 0;      // 0..1, shake strength (squared for a nicer falloff)
+    this.fovKick = 0;     // extra degrees that decay back to 0
+    this.time = 0;
     this.snap(0);
   }
 
@@ -19,20 +22,35 @@ export class CameraRig {
     this.look.set(playerX * 0.4, this.lookAhead.y, this.lookAhead.z);
     this.camera.position.copy(this.pos);
     this.camera.lookAt(this.look);
+    this.trauma = 0;
+    this.fovKick = 0;
   }
 
+  shake(amount = 0.5) { this.trauma = Math.min(1, this.trauma + amount); }
+  kick(deg = 4) { this.fovKick = Math.min(10, this.fovKick + deg); }
+
   update(dt, player, speedRatio = 1) {
+    this.time += dt;
     const k = 1 - Math.exp(-6 * dt);
     this._targetPos.set(player.position.x * 0.6, this.offset.y + player.height * 0.35, this.offset.z);
     this._targetLook.set(player.position.x * 0.4, this.lookAhead.y + player.height * 0.2, this.lookAhead.z);
     this.pos.lerp(this._targetPos, k);
     this.look.lerp(this._targetLook, k);
     this.camera.position.copy(this.pos);
+
+    if (this.trauma > 0) {
+      const s = this.trauma * this.trauma;
+      const t = this.time * 38;
+      this.camera.position.x += Math.sin(t * 1.3) * 0.45 * s;
+      this.camera.position.y += Math.sin(t * 1.7 + 2) * 0.35 * s;
+      this.trauma = Math.max(0, this.trauma - dt * 1.7);
+    }
     this.camera.lookAt(this.look);
 
-    const fov = this.baseFov + (speedRatio - 1) * 8;
+    this.fovKick *= Math.exp(-5 * dt);
+    const fov = this.baseFov + (speedRatio - 1) * 8 + this.fovKick;
     if (Math.abs(fov - this.camera.fov) > 0.01) {
-      this.camera.fov += (fov - this.camera.fov) * k;
+      this.camera.fov += (fov - this.camera.fov) * Math.min(1, k * 1.6);
       this.camera.updateProjectionMatrix();
     }
   }

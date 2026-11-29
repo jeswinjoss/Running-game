@@ -7,6 +7,9 @@ export const PLAYER = {
   gravity: 30,
   slideDuration: 0.75,
   fastFallVelocity: -16,
+  jumpBuffer: 0.14,   // a jump pressed just before landing still counts
+  slideBuffer: 0.2,
+  jumpClearHeight: 0.6, // feet must be this high to clear a low barrier
 };
 
 export const TRACK = {
@@ -23,14 +26,35 @@ export const RUN = {
 
 export const SPAWN = {
   farZ: -95,          // where patterns appear (inside the fog)
-  recycleZ: 3,         // z at which an item is recycled behind the player
-  minGap: 11,          // metres between pattern spawns
+  recycleZ: 3,        // z at which an item is recycled behind the player
+  minGap: 11,         // metres between pattern spawns (scaled up with speed)
   maxGap: 17,
-  obstaclePoolSize: 18,
-  coinPoolSize: 30,
+  obstaclePoolSize: 20,
+  coinPoolSize: 56,
+  powerupPoolSize: 3,
 };
 
 export const SCORE = {
   perMetre: 1,
   perCoin: 5,
+  nearMiss: 25,
+  milestone: 100,
 };
+
+export const POWERUP = {
+  duration: 8,         // seconds for magnet / double score
+  magnetRange: 9,      // metres ahead that coins get pulled from
+  spawnChance: 0.09,   // per pattern, only one on the track at a time
+  minDistance: 120,
+};
+
+export const COMBO = {
+  window: 2.4,         // seconds to keep the chain alive
+  coinsPerStep: 8,     // coins in a chain per multiplier step
+  nearBonus: 4,        // chain coins awarded for a close call
+  max: 5,
+};
+
+export const MILESTONE_STEP = 250;   // metres between milestone bonuses
+export const PHASE_LENGTH = 1600;    // metres for one full day -> night -> day cycle
+export const APP_STORAGE_PREFIX = 'temple-runner';

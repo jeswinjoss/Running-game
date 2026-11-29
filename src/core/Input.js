@@ -1,13 +1,14 @@
 /**
  * Unified keyboard + swipe input.
- * Emits semantic actions: left | right | up | down | start | pause | tap.
+ * Emits semantic actions: left | right | up | down | start | pause.
+ * Touch input is only bound to the game canvas, so UI buttons keep working normally.
  */
 export class Input {
   constructor(target) {
     this.target = target;
     this.listeners = new Map();
     this.touch = null;
-    this.swipeThreshold = 28; // px
+    this.swipeThreshold = 26; // px
 
     this._onKey = this._onKey.bind(this);
     this._onTouchStart = this._onTouchStart.bind(this);
@@ -33,17 +34,21 @@ export class Input {
   }
 
   _onKey(e) {
-    if (e.repeat) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     const map = {
       ArrowLeft: 'left', KeyA: 'left',
       ArrowRight: 'right', KeyD: 'right',
-      ArrowUp: 'up', KeyW: 'up',
+      ArrowUp: 'up', KeyW: 'up', Space: 'up',
       ArrowDown: 'down', KeyS: 'down',
-      Space: 'start', Enter: 'start',
+      Enter: 'start',
       Escape: 'pause', KeyP: 'pause',
     };
     const action = map[e.code];
     if (!action) return;
+    // don't hijack Space/Enter while a UI button has focus (keyboard users of the menu)
+    if ((e.code === 'Space' || e.code === 'Enter') && tag === 'BUTTON') return;
     e.preventDefault();
     this.emit(action);
   }
@@ -52,7 +57,6 @@ export class Input {
     e.preventDefault();
     const t = e.changedTouches[0];
     this.touch = { id: t.identifier, x: t.clientX, y: t.clientY, fired: false };
-    this.emit('tap');
   }
 
   _onTouchMove(e) {

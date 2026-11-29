@@ -1,0 +1,54 @@
+/**
+ * Single source of truth for the "What's new" screen.
+ * Add a new object at the TOP of the array for every release and bump
+ * APP_VERSION (it is read from the first entry), the lobby badge and the
+ * "what's new" toast will light up automatically for returning players.
+ *
+ * tag: 'new' | 'better' | 'fixed'
+ */
+export const CHANGELOG = [
+  {
+    version: '4.0.0',
+    date: '2026-11-29',
+    title: 'The glow-up update',
+    items: [
+      { tag: 'new', text: 'Brand-new lobby: a living jungle-temple scene with a big animated avatar that waves, follows your pointer and can be spun with a drag.' },
+      { tag: 'new', text: 'Gear menu: Characters, Leaderboard, Daily goals, What\'s new, About and Settings now live in one tidy drawer.' },
+      { tag: 'new', text: 'A fully re-modelled runner with a face, scarf, backpack and a proper run, jump, slide and stumble animation.' },
+      { tag: 'new', text: 'Power-ups: Shield saves you from one crash, Magnet pulls in coins, 2x Score doubles your points.' },
+      { tag: 'new', text: 'Combo multiplier, close-call bonuses and a bonus every 250 m keep every run exciting.' },
+      { tag: 'new', text: 'Daily goals with bonus-coin rewards, plus lifetime stats and a treasure counter.' },
+      { tag: 'new', text: 'The jungle now cycles from golden day to dusk, starry night and dawn as you run. Stone textures, god rays, fireflies and mushrooms included.' },
+      { tag: 'new', text: 'Sound effects and vibration feedback, each with its own toggle in Settings.' },
+      { tag: 'better', text: 'Much faster rendering: the world is drawn with a fraction of the draw calls, the lobby shares one renderer, and resolution adapts automatically if your device struggles.' },
+      { tag: 'better', text: 'Collision is fairer: swept hit detection, jump/slide input buffering and a height check on low barriers.' },
+      { tag: 'fixed', text: '"Run again" and "Restart" now properly reset the run and dismiss the Game over / Paused screens.' },
+      { tag: 'fixed', text: 'The runner no longer leans backwards while running, and the game pauses itself when you switch tabs.' },
+      { tag: 'fixed', text: 'Leaderboard now reports a new entry correctly, even when scores tie.' },
+    ],
+  },
+  {
+    version: '3.0.0',
+    title: 'Lobby & leaderboard',
+    items: [
+      { tag: 'new', text: 'Lobby, character select and a local leaderboard: pick a runner and see how far you get.' },
+    ],
+  },
+  {
+    version: '2.0.0',
+    title: 'Obstacles & speed',
+    items: [
+      { tag: 'new', text: 'Three obstacle types: low barriers, overhead beams, and full lane blockers.' },
+      { tag: 'new', text: 'Speed now climbs the further you run, up to a cap.' },
+    ],
+  },
+  {
+    version: '1.0.0',
+    title: 'First expedition',
+    items: [
+      { tag: 'new', text: 'Pause, resume and restart, mid-run.' },
+    ],
+  },
+];
+
+export const APP_VERSION = CHANGELOG[0].version;
