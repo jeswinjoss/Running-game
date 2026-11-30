@@ -17,6 +17,23 @@ export class Spawner {
     this.powerups.addTo(scene);
     this.distanceToNext = SPAWN.minGap;
     this.lastPattern = '';
+    this.world = 0;
+  }
+
+  /** Switch to another world's obstacles / coins. Clears the track ahead and leaves a short breather. */
+  setWorld(w) {
+    this.world = w;
+    this.obstacles.setTheme(w);
+    this.coins.setTheme(w);
+    this.clearAhead();
+    this.distanceToNext = w ? 30 : SPAWN.minGap;
+  }
+
+  /** Remove everything on the track ahead (used by the portal so nothing is left half-way through). */
+  clearAhead() {
+    this.obstacles.reset();
+    this.coins.reset();
+    this.distanceToNext = 60;
   }
 
   reset() {
@@ -25,6 +42,7 @@ export class Spawner {
     this.powerups.reset();
     this.distanceToNext = SPAWN.minGap;
     this.lastPattern = '';
+    if (this.world !== 0) { this.world = 0; this.obstacles.setTheme(0); this.coins.setTheme(0); }
   }
 
   /**
@@ -52,7 +70,15 @@ export class Spawner {
     let roll = Math.random();
     let pattern;
 
-    if (roll < 0.16) pattern = 'coins';
+    if (this.world === 1) {
+      // Aurora Realm: denser, with the new full-width energy wave
+      if (roll < 0.1) pattern = 'coins';
+      else if (roll < 0.26) pattern = 'arc';
+      else if (roll < 0.46) pattern = 'single';
+      else if (roll < 0.64) pattern = 'double';
+      else if (roll < 0.8) pattern = 'slalom';
+      else pattern = 'wave';
+    } else if (roll < 0.16) pattern = 'coins';
     else if (roll < 0.34) pattern = 'arc';
     else if (roll < 0.62 - hard * 0.1) pattern = 'single';
     else if (roll < 0.86 - hard * 0.1 || distance < 350) pattern = 'double';
@@ -94,6 +120,14 @@ export class Spawner {
         const free = LANES.find((l) => !blocked.includes(l));
         for (const lane of blocked) this.obstacles.spawn(Math.random() < 0.5 ? 'barrier' : 'beam', lane, z); // never two blockers: always leave an escape
         this._coinLine(free, z, 4);
+        break;
+      }
+      case 'wave': {
+        // an energy wave across every lane: jump it, grabbing the arc of shards above
+        this.obstacles.spawn('wave', 0, z);
+        this._coinArc(0, z, 7);
+        this._coinLine(pick(LANES), z - 14, 3);
+        extra = 6;
         break;
       }
       default: { // 'slalom': staggered blockers that force quick lane changes

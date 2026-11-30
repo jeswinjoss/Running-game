@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LANE_WIDTH, TRACK, PHASE_LENGTH } from '../core/constants.js';
 import {
-  makeStoneTexture, makeGrassTexture, makeGlowTexture, makeRayTexture,
-  createSky, createRays, createFireflies, createPhaseState, samplePhase,
+  makeStoneTexture, makeGrassTexture, makeGlowTexture, makeRayTexture, makeCrystalPathTexture, makeCloudTexture,
+  createSky, createRays, createFireflies, createPhaseState, samplePhase, PHASES, PHASES_AURORA,
 } from '../core/gfx.js';
 import { TrackSegment } from './TrackSegment.js';
 
@@ -18,6 +18,8 @@ export class Environment {
     this.segments = [];
     this._owned = [];
     this.time = 0;
+    this.world = 0;   // 0 = Lost Jungle, 1 = Aurora Realm
+    this._phaseBase = 0;   // distance at which the current world began (its day cycle starts there)
     this.phase = createPhaseState();
     this._lastPhaseT = -1;
 
@@ -90,6 +92,33 @@ export class Environment {
     }
     this.backdrop = group;
     this.scene.add(group);
+
+    // Aurora Realm backdrop: a ringed planet and violet crystal spires on the horizon
+    const far = new THREE.Group();
+    const planet = new THREE.Mesh(
+      this._own(new THREE.SphereGeometry(26, 32, 20)),
+      this._own(new THREE.MeshStandardMaterial({ color: 0x9a7aff, emissive: 0x3a2a8a, emissiveIntensity: 0.7, roughness: 1 })),
+    );
+    planet.position.set(-70, 42, -175);
+    const ring = new THREE.Mesh(
+      this._own(new THREE.RingGeometry(34, 54, 64)),
+      this._own(new THREE.MeshBasicMaterial({ color: 0xd8b8ff, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false })),
+    );
+    ring.position.copy(planet.position);
+    ring.rotation.set(-1.25, 0.15, 0.35);
+    const spireMat = this._own(new THREE.MeshStandardMaterial({ color: 0x4a3a9a, emissive: 0x2a1a6a, emissiveIntensity: 0.8, roughness: 0.6, flatShading: true }));
+    const spireGeo = this._own(new THREE.ConeGeometry(1, 1, 6));
+    for (let i = 0; i < 14; i++) {
+      const m = new THREE.Mesh(spireGeo, spireMat);
+      const w = 8 + Math.random() * 10, h = 30 + Math.random() * 40;
+      m.scale.set(w, h, w);
+      m.position.set(-120 + i * 18 + Math.random() * 8, h / 2 - 4, -150 - Math.random() * 25);
+      far.add(m);
+    }
+    far.add(planet, ring);
+    far.visible = false;
+    this.backdropAurora = far;
+    this.scene.add(far);
   }
 
   _setupSharedAssets() {
@@ -119,6 +148,12 @@ export class Environment {
     };
     [...grooveParts, ...floorParts, ...curbParts].forEach((p) => p.dispose());
 
+    // Aurora Realm materials / textures
+    const crystalTex = this._own(makeCrystalPathTexture());
+    crystalTex.repeat.set(3, 12);
+    const cloudTex = this._own(makeCloudTexture());
+    cloudTex.repeat.set(6, 5);
+
     const canopy = g(new THREE.IcosahedronGeometry(1.7, 1));
     const cap = g(new THREE.SphereGeometry(0.3, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2));
 
@@ -142,6 +177,11 @@ export class Environment {
         archPost: g(new THREE.BoxGeometry(1.2, 7.5, 1.2)),
         archBeam: g(new THREE.BoxGeometry(W + 4.6, 1.1, 1.5)),
         archMoss: g(new THREE.BoxGeometry(W + 4.9, 0.25, 1.7)),
+        crystal: g(new THREE.ConeGeometry(0.35, 1.8, 6)),
+        crystalBig: g(new THREE.ConeGeometry(0.9, 6.5, 6)),
+        islandRock: g(new THREE.ConeGeometry(2.2, 2.6, 7)),
+        islandTop: g(new THREE.CylinderGeometry(2.3, 2.2, 0.28, 9)),
+        ring: g(new THREE.TorusGeometry(6.6, 0.22, 8, 40)),
       },
       mat: {
         stone: m({ color: 0xb4ab92, map: stoneTex }),
@@ -154,6 +194,14 @@ export class Environment {
         stem: m({ color: 0xe8e0c8 }),
         ruin: m({ color: 0xb3a98a, flatShading: true, map: obstacleTex }),
         glowCap,
+        crystalPath: m({ color: 0xffffff, map: crystalTex, emissive: 0xffffff, emissiveMap: crystalTex, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.3 }),
+        glowLine: this._own(new THREE.MeshBasicMaterial({ color: 0x9ff8ff })),
+        cloud: m({ color: 0xffffff, map: cloudTex, emissive: 0x3a2a7a, emissiveIntensity: 0.6 }),
+        crystalCurb: m({ color: 0x3a2a6a, emissive: 0x6a3aff, emissiveIntensity: 0.55, roughness: 0.3, flatShading: true }),
+        crystal: m({ color: 0xffffff, emissive: 0x553388, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.2, flatShading: true }),
+        islandRock: m({ color: 0xffffff, flatShading: true }),
+        islandTop: m({ color: 0x66e0b8, emissive: 0x1a6a5a, emissiveIntensity: 0.6, flatShading: true }),
+        ring: this._own(new THREE.MeshBasicMaterial({ color: 0xff8fe8 })),
       },
     };
   }
@@ -171,16 +219,30 @@ export class Environment {
   applyPhase(t) {
     if (Math.abs(t - this._lastPhaseT) < 0.0004) return;
     this._lastPhaseT = t;
-    const p = samplePhase(t, this.phase);
+    const p = samplePhase(t, this.phase, this.world ? PHASES_AURORA : PHASES);
     this.sky.apply(p);
     this.scene.fog.color.copy(p.hor).lerp(p.mid, 0.12);
     this.hemi.color.copy(p.hemiSky); this.hemi.groundColor.copy(p.hemiGround); this.hemi.intensity = p.hemiI;
     this.sun.color.copy(p.sun); this.sun.intensity = p.sunI;
     const night = p.stars;
     this.shared.glowCap.color.setScalar(0.45 + night * 0.85);
+    this.shared.mat.glowLine.color.setScalar(0.7 + night * 0.3);
     this.fireflies.material.opacity = 0.35 + night * 0.65;
     this.rays.group.visible = this._effects !== false && night < 0.7;
     this._rayIntensity = Math.max(0, 1 - night * 1.2);
+  }
+
+  /** Swap the whole environment to another world (0 jungle / 1 aurora). Called while the screen is hidden by the portal flash. */
+  setWorld(w, distance = 0) {
+    if (w === this.world) return;
+    this.world = w;
+    this._phaseBase = w ? distance : 0;
+    this.segments.forEach((seg) => seg.setWorld(w));
+    this.backdrop.visible = w === 0;
+    this.backdropAurora.visible = w === 1;
+    this.fireflies.material.color.set(w ? 0xc8a8ff : 0xd9ff8a);
+    this._lastPhaseT = -1;
+    this.applyPhase(0);
   }
 
   setShadows(on) { this.sun.castShadow = on; }
@@ -201,8 +263,9 @@ export class Environment {
         seg.randomize();
       }
     }
-    this.applyPhase((distance / PHASE_LENGTH) % 1);
+    this.applyPhase((((distance - this._phaseBase) / PHASE_LENGTH) % 1 + 1) % 1);
     this.rays.update(this.time, this._rayIntensity ?? 1);
+    this.sky.update(this.time);
     this.fireflies.update(this.time, travel);
     this.sky.mesh.position.copy(camera.position); // sky never parallaxes
   }
