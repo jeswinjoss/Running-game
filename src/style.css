@@ -221,7 +221,9 @@ button { font-family: inherit; }
   color: var(--sandstone); background: var(--jade-glass); border: 1px solid var(--stone-line); font-size: 1rem; font-weight: 700;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 10px 100%, 0 calc(100% - 10px)); transition: background .15s, transform .15s;
 }
+a.menu-row { text-decoration: none; }
 .menu-row:hover { background: rgba(212,162,60,.16); transform: translateX(-3px); }
+.menu-row:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .menu-row svg { width: 24px; height: 24px; color: var(--gold); }
 .menu-row span { flex: 1; }
 .menu-row i { width: 8px; height: 8px; border-right: 2px solid var(--stone-line); border-top: 2px solid var(--stone-line); transform: rotate(45deg); }
@@ -279,13 +281,6 @@ details.release summary { cursor: pointer; list-style: none; }
 details.release summary::-webkit-details-marker { display: none; }
 details.release[open] summary { margin-bottom: 10px; }
 
-.glass-card { background: var(--jade-glass); border: 1px solid var(--stone-line); padding: 22px; display: flex; gap: 18px; }
-.about-avatar { flex: 0 0 60px; height: 60px; border-radius: 50%; background: var(--gold); color: #2a1d08; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; }
-.about-role { color: var(--lichen); margin: 2px 0 10px; font-size: .9rem; }
-.about-body p { line-height: 1.55; opacity: .9; margin: 0 0 14px; }
-.about-link { display: inline-flex; align-items: center; gap: 6px; color: var(--gold); text-decoration: none; font-weight: 700; }
-.about-link svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; }
-
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 4px; border-bottom: 1px solid var(--stone-line); font-weight: 700; cursor: pointer; }
 .setting.col { flex-direction: column; align-items: stretch; cursor: default; }
 .setting small { font-weight: 400; opacity: .6; font-size: .74rem; line-height: 1.4; }
@@ -318,5 +313,10 @@ details.release[open] summary { margin-bottom: 10px; }
   #hud { padding: 10px 12px; }
   .stat { min-width: 54px; padding: 5px 10px; }
   .hud-row { gap: 6px; }
-  .glass-card { flex-direction: column; }
 }
+
+/* shown instead of a blank page when WebGL is unavailable */
+.fatal { position: fixed; inset: 0; z-index: 99; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: #0f1d14; color: var(--sandstone); }
+.fatal h1 { font-family: var(--font-display); font-size: 1.6rem; margin: 0; color: var(--gold); }
+.fatal p { max-width: 420px; margin: 0; line-height: 1.5; opacity: .9; }
+.fatal a { color: var(--gold); font-weight: 700; }

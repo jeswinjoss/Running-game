@@ -37,7 +37,20 @@ function unlockAudio() {
 AUDIO_EVENTS.forEach((e) => window.addEventListener(e, unlockAudio, { passive: true }));
 document.addEventListener('visibilitychange', () => (document.hidden ? music.suspend() : music.resume()));
 
-const game = new Game($('game'), { sfx, quality: profile.get('quality') });
+let game;
+try {
+  game = new Game($('game'), { sfx, quality: profile.get('quality') });
+} catch (err) {
+  // no WebGL (very old device, blocked GPU, hardware acceleration off): explain instead of showing a black page
+  console.error(err);
+  const box = el('div', 'fatal');
+  box.setAttribute('role', 'alert');
+  const link = el('a', '', 'Read how the game works');
+  link.href = 'about.html';
+  box.append(el('h1', '', 'Temple Runner needs WebGL'), el('p', '', 'Your browser could not start 3D graphics. Turn on hardware acceleration or try a recent version of Chrome, Edge, Firefox or Safari.'), link);
+  document.body.append(box);
+  throw err;
+}
 game.showFps(profile.get('showFps'));
 
 const lobby = $('lobby');
@@ -73,7 +86,7 @@ function markNewsSeen() {
 const drawer = $('drawer');
 const scrim = $('scrim');
 const menuBtn = $('menuBtn');
-const VIEW_TITLES = { menu: 'Menu', characters: 'Characters', leaderboard: 'Leaderboard', goals: 'Daily goals', news: "What's new", about: 'About', settings: 'Settings' };
+const VIEW_TITLES = { menu: 'Menu', characters: 'Characters', leaderboard: 'Leaderboard', goals: 'Daily goals', news: "What's new", settings: 'Settings' };
 let drawerOpen = false;
 let currentView = 'menu';
 
@@ -97,6 +110,7 @@ function openDrawer(view = 'menu') {
   scrim.classList.add('on');
   menuBtn.setAttribute('aria-expanded', 'true');
   openView(view);
+  prefetchAbout();
   $('drawerClose').focus({ preventScroll: true });
 }
 
@@ -116,7 +130,19 @@ menuBtn.addEventListener('click', () => { sfx.unlock(); sfx.click(); drawerOpen 
 $('drawerClose').addEventListener('click', closeDrawer);
 $('drawerBack').addEventListener('click', () => { sfx.click(); openView('menu'); });
 scrim.addEventListener('click', closeDrawer);
-document.querySelectorAll('.menu-row').forEach((b) => b.addEventListener('click', () => { sfx.click(); openView(b.dataset.view); }));
+// the in-drawer views are buttons; About is a real link to about.html (works with middle-click / long-press too)
+document.querySelectorAll('button.menu-row').forEach((b) => b.addEventListener('click', () => { sfx.click(); openView(b.dataset.view); }));
+$('aboutLink').addEventListener('click', () => { sfx.click(); profile.store.flush(); });
+
+// warm the About page in the background the first time the menu opens, so the tap feels instant
+let aboutPrefetched = false;
+function prefetchAbout() {
+  if (aboutPrefetched) return;
+  aboutPrefetched = true;
+  const l = document.createElement('link');
+  l.rel = 'prefetch'; l.href = $('aboutLink').href; l.as = 'document';
+  document.head.append(l);
+}
 $('versionLabel').textContent = `Temple Runner v${APP_VERSION}`;
 
 /* ---------------- characters ---------------- */
@@ -392,6 +418,14 @@ function finishRun(g) {
   screens.gameover.classList.remove('hidden');
   refreshChips();
 }
+
+// coming back from the About page via the browser's Back button can restore this page from the back/forward cache
+window.addEventListener('pageshow', (e) => {
+  if (!e.persisted) return;
+  closeDrawer();
+  refreshChips();
+  music.resume();
+});
 
 /* ---------------- boot ---------------- */
 $('newsToast').classList.toggle('hidden', !hasUnseen());
