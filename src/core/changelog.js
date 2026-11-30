@@ -8,6 +8,17 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.4.0',
+    date: '2026-11-30',
+    title: 'Sharper graphics & easier to find',
+    items: [
+      { tag: 'better', text: 'Richer ground and ruins: higher-resolution carved stone with bevelled slabs, moss and relief that catches the sun, sharper textures at a distance and crisper shadows on desktop.' },
+      { tag: 'new', text: 'Soft drifting clouds in the sky, lit by the time of day, with a glowing violet version in the Aurora Realm.' },
+      { tag: 'better', text: 'Leaner rendering: the GPU no longer allocates a stencil buffer, texture filtering adapts to your device, and the build is split into cached chunks.' },
+      { tag: 'new', text: 'Search-engine friendly: proper title, description, social preview image, sitemap, robots file, app icons and an install manifest, so the game is easier to find and share.' },
+    ],
+  },
+  {
     version: '4.3.0',
     date: '2026-11-30',
     title: 'About page & polish',

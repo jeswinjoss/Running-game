@@ -4,6 +4,7 @@ import { CameraRig } from './CameraRig.js';
 import { LobbyScene } from './LobbyScene.js';
 import { Sfx } from './Sfx.js';
 import { renderCharacterThumbs } from './Thumbnails.js';
+import { setMaxAnisotropy } from './gfx.js';
 import { Player } from '../entities/Player.js';
 import { ParticleSystem } from '../entities/Particles.js';
 import { POWERUP_KINDS } from '../entities/Powerups.js';
@@ -28,7 +29,8 @@ export class Game {
 
     const isMobile = matchMedia('(pointer: coarse)').matches;
     this.isMobile = isMobile;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance', stencil: false });
+    setMaxAnisotropy(Math.min(isMobile ? 4 : 8, this.renderer.capabilities.getMaxAnisotropy()));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;

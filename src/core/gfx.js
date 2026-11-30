@@ -4,6 +4,10 @@ import * as THREE from 'three';
 /* Procedural textures (no image downloads)                           */
 /* ------------------------------------------------------------------ */
 
+let MAX_ANISO = 4;
+/** Called once by the game with the GPU's capability (sharper ground at grazing angles). */
+export function setMaxAnisotropy(n) { MAX_ANISO = Math.max(1, n | 0); }
+
 function canvasTexture(w, h, draw, { repeat = false, srgb = true } = {}) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
@@ -11,7 +15,9 @@ function canvasTexture(w, h, draw, { repeat = false, srgb = true } = {}) {
   const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
+  t.anisotropy = MAX_ANISO;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
   return t;
 }
 
@@ -26,44 +32,65 @@ export function makeGlowTexture(size = 128) {
   });
 }
 
-export function makeStoneTexture(size = 256) {
-  return canvasTexture(size, size, (g, s) => {
-    g.fillStyle = '#9a9078';
-    g.fillRect(0, 0, s, s);
-    for (let i = 0; i < 700; i++) {
-      const v = 100 + Math.random() * 80;
-      g.fillStyle = `rgba(${v | 0},${(v - 8) | 0},${(v - 30) | 0},${0.1 + Math.random() * 0.18})`;
-      g.beginPath();
-      g.arc(Math.random() * s, Math.random() * s, 2 + Math.random() * 11, 0, 6.2832);
-      g.fill();
-    }
-    // tile grooves (drawn on the border too so the texture tiles seamlessly)
-    g.strokeStyle = 'rgba(46,40,28,0.8)';
-    g.lineWidth = 5;
-    g.strokeRect(0, 0, s, s);
-    g.lineWidth = 3;
-    g.beginPath();
-    g.moveTo(s / 2, 0); g.lineTo(s / 2, s);
-    g.moveTo(0, s / 2); g.lineTo(s, s / 2);
+/** Draws the stone tile pattern. mode 'color' = painted stone, 'height' = grey height map for bump. */
+function drawStone(g, s, mode) {
+  const color = mode === 'color';
+  g.fillStyle = color ? '#9a9078' : '#808080';
+  g.fillRect(0, 0, s, s);
+  const h = s / 2;
+  // four slabs per tile, each with its own tone so the path looks hand-laid
+  for (let qx = 0; qx < 2; qx++) for (let qy = 0; qy < 2; qy++) {
+    const v = (Math.random() - 0.5) * (color ? 26 : 30);
+    g.fillStyle = color ? `rgba(${v > 0 ? 255 : 30},${v > 0 ? 244 : 24},${v > 0 ? 220 : 12},${Math.abs(v) / 100})` : `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v) / 90})`;
+    g.fillRect(qx * h, qy * h, h, h);
+  }
+  // weathering speckle + soft blotches
+  for (let i = 0; i < 1500; i++) {
+    const x = Math.random() * s, y = Math.random() * s, r = 0.6 + Math.random() * (i < 300 ? 14 : 2.2);
+    const v = 90 + Math.random() * 110;
+    g.fillStyle = color ? `rgba(${v | 0},${(v - 8) | 0},${(v - 30) | 0},${0.06 + Math.random() * 0.16})` : `rgba(${v | 0},${v | 0},${v | 0},${0.08 + Math.random() * 0.18})`;
+    g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill();
+  }
+  // bevelled slab edges: light on the top-left, shadow on the bottom-right, plus a dark groove
+  const edge = (x0, y0, x1, y1) => {
+    g.lineCap = 'butt';
+    g.strokeStyle = color ? 'rgba(40,34,22,0.85)' : 'rgb(10,10,10)'; g.lineWidth = s / 64;
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    const vert = x0 === x1;
+    g.strokeStyle = color ? 'rgba(255,244,214,0.28)' : 'rgba(255,255,255,0.55)'; g.lineWidth = s / 140;
+    g.beginPath(); g.moveTo(x0 + (vert ? s / 90 : 0), y0 + (vert ? 0 : s / 90)); g.lineTo(x1 + (vert ? s / 90 : 0), y1 + (vert ? 0 : s / 90)); g.stroke();
+  };
+  edge(h, 0, h, s); edge(0, h, s, h); edge(0.5, 0, 0.5, s); edge(0, 0.5, s, 0.5);
+  // hairline cracks
+  g.strokeStyle = color ? 'rgba(60,52,38,0.6)' : 'rgba(20,20,20,0.7)'; g.lineWidth = s / 220;
+  for (let i = 0; i < 9; i++) {
+    let x = Math.random() * s, y = Math.random() * s;
+    g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 6; k++) { x += (Math.random() - 0.5) * s / 7; y += (Math.random() - 0.5) * s / 7; g.lineTo(x, y); }
     g.stroke();
-    // hairline cracks
-    g.strokeStyle = 'rgba(60,52,38,0.55)';
-    g.lineWidth = 1.2;
-    for (let i = 0; i < 6; i++) {
-      let x = Math.random() * s, y = Math.random() * s;
-      g.beginPath(); g.moveTo(x, y);
-      for (let k = 0; k < 5; k++) { x += (Math.random() - 0.5) * 36; y += (Math.random() - 0.5) * 36; g.lineTo(x, y); }
-      g.stroke();
-    }
-    // moss creeping in from the grooves
-    for (let i = 0; i < 120; i++) {
-      g.fillStyle = `rgba(${60 + Math.random() * 30 | 0},${100 + Math.random() * 40 | 0},50,${0.12 + Math.random() * 0.2})`;
+  }
+  if (color) {
+    // moss creeping in from the grooves, with a darker core for depth
+    for (let i = 0; i < 260; i++) {
       const onV = Math.random() < 0.5;
-      const x = onV ? (Math.random() < 0.5 ? s / 2 : 0) + (Math.random() - 0.5) * 8 : Math.random() * s;
-      const y = onV ? Math.random() * s : (Math.random() < 0.5 ? s / 2 : 0) + (Math.random() - 0.5) * 8;
-      g.beginPath(); g.arc(x, y, 1 + Math.random() * 4, 0, 6.2832); g.fill();
+      const x = onV ? (Math.random() < 0.5 ? h : 0) + (Math.random() - 0.5) * 10 : Math.random() * s;
+      const y = onV ? Math.random() * s : (Math.random() < 0.5 ? h : 0) + (Math.random() - 0.5) * 10;
+      const r = 1 + Math.random() * 5;
+      g.fillStyle = `rgba(${40 + Math.random() * 30 | 0},${80 + Math.random() * 50 | 0},40,${0.14 + Math.random() * 0.24})`;
+      g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill();
+      g.fillStyle = 'rgba(190,230,110,0.12)';
+      g.beginPath(); g.arc(x - r * 0.25, y - r * 0.25, r * 0.4, 0, 6.2832); g.fill();
     }
-  }, { repeat: true });
+  }
+}
+
+export function makeStoneTexture(size = 512) {
+  return canvasTexture(size, size, (g, s) => drawStone(g, s, 'color'), { repeat: true });
+}
+
+/** Height map for the stone (used as bumpMap, so the grooves and slabs catch the light). */
+export function makeStoneBump(size = 512) {
+  return canvasTexture(size, size, (g, s) => drawStone(g, s, 'height'), { repeat: true, srgb: false });
 }
 
 export function makeGrassTexture(size = 256) {
@@ -234,6 +261,12 @@ const SKY_FRAG = /* glsl */`
   uniform vec3 uSunDir; uniform float uStars; uniform float uGlowI;
   uniform float uTime; uniform float uAurora;
   varying vec3 vDir;
+  float vhash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(vhash(i), vhash(i + vec2(1.0, 0.0)), f.x), mix(vhash(i + vec2(0.0, 1.0)), vhash(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  float fbm(vec2 p) { float a = 0.5; float t = 0.0; for (int i = 0; i < 3; i++) { t += a * vnoise(p); p *= 2.03; a *= 0.5; } return t; }
   float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   void main() {
     vec3 d = normalize(vDir);
@@ -244,6 +277,16 @@ const SKY_FRAG = /* glsl */`
     col += uGlow * (pow(s, 700.0) * 2.0 + pow(s, 14.0) * 0.4 * uGlowI + pow(s, 3.0) * 0.12 * uGlowI);
     float star = step(0.9968, hash(floor(d * 230.0))) * uStars * smoothstep(0.08, 0.45, h);
     col += vec3(star);
+    if (d.y > 0.02) {
+      // soft drifting clouds, lit by the horizon colour and darkened at night
+      vec2 cp = d.xz / (d.y + 0.25) * 1.4 + vec2(uTime * 0.012, uTime * 0.006);
+      float cov = smoothstep(0.46, 0.78, fbm(cp));
+      float fade = smoothstep(0.02, 0.2, d.y) * (1.0 - 0.4 * smoothstep(0.7, 1.0, d.y));
+      vec3 cloudCol = mix(mix(uHor, vec3(1.0), 0.5), uMid, uAurora * 0.5);
+      float lit = 0.25 + 0.75 * (1.0 - uStars * 0.9);
+      cloudCol = cloudCol * lit + uGlow * pow(s, 6.0) * 0.3;
+      col = mix(col, cloudCol, cov * fade * (0.78 - uAurora * 0.38));
+    }
     if (uAurora > 0.001) {
       // twin moons
       float d1 = dot(d, normalize(vec3(0.55, 0.32, -1.0)));
