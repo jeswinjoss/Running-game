@@ -46,7 +46,7 @@ try {
   const box = el('div', 'fatal');
   box.setAttribute('role', 'alert');
   const link = el('a', '', 'Read how the game works');
-  link.href = 'about.html';
+  link.href = '/about';
   box.append(el('h1', '', 'Temple Runner needs WebGL'), el('p', '', 'Your browser could not start 3D graphics. Turn on hardware acceleration or try a recent version of Chrome, Edge, Firefox or Safari.'), link);
   document.body.append(box);
   throw err;
@@ -130,7 +130,7 @@ menuBtn.addEventListener('click', () => { sfx.unlock(); sfx.click(); drawerOpen 
 $('drawerClose').addEventListener('click', closeDrawer);
 $('drawerBack').addEventListener('click', () => { sfx.click(); openView('menu'); });
 scrim.addEventListener('click', closeDrawer);
-// the in-drawer views are buttons; About is a real link to about.html (works with middle-click / long-press too)
+// the in-drawer views are buttons; About is a real link to /about (clean URL, rewritten by vercel.json) (works with middle-click / long-press too)
 document.querySelectorAll('button.menu-row').forEach((b) => b.addEventListener('click', () => { sfx.click(); openView(b.dataset.view); }));
 $('aboutLink').addEventListener('click', () => { sfx.click(); profile.store.flush(); });
 
