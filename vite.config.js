@@ -8,8 +8,8 @@ const page = (name) => fileURLToPath(new URL(name, import.meta.url));
  *  - add <link rel="canonical">, og:url, og:image and twitter:image (these must be absolute URLs)
  *  - write sitemap.xml and point robots.txt at it
  *
- *   SITE_URL=https://your-domain.com/ npm run build            (macOS / Linux)
- *   $env:SITE_URL="https://your-domain.com/"; npm run build    (Windows PowerShell)
+ *   SITE_URL=https://templerunner.online/ npm run build            (macOS / Linux)
+ *   $env:SITE_URL="https://templerunner.online/"; npm run build    (Windows PowerShell)
  *
  * Without SITE_URL everything still works, those absolute-URL tags are just left out.
  */
