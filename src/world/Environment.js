@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LANE_WIDTH, TRACK, PHASE_LENGTH } from '../core/constants.js';
 import {
-  makeStoneTexture, makeGrassTexture, makeGlowTexture, makeRayTexture, makeCrystalPathTexture, makeCloudTexture,
+  makeStoneTexture, makeStoneBump, makeGrassTexture, makeGlowTexture, makeRayTexture, makeCrystalPathTexture, makeCloudTexture,
   createSky, createRays, createFireflies, createPhaseState, samplePhase, PHASES, PHASES_AURORA,
 } from '../core/gfx.js';
 import { TrackSegment } from './TrackSegment.js';
@@ -59,7 +59,9 @@ export class Environment {
     sun.position.set(-14, 24, 10);
     sun.target.position.set(0, 0, -6);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);   // crisper shadow edges on desktop
+    sun.shadow.radius = 2.5;
     const c = sun.shadow.camera;
     c.left = -16; c.right = 16; c.top = 22; c.bottom = -22;
     c.near = 1; c.far = 70;
@@ -132,6 +134,12 @@ export class Environment {
     const obstacleTex = this._own(stoneTex.clone());
     obstacleTex.repeat.set(1, 1);
     obstacleTex.needsUpdate = true;
+    // height maps: slab edges and grooves catch the sun, which makes the flat boxes read as carved stone
+    const stoneBump = this._own(makeStoneBump());
+    stoneBump.repeat.set(3, 12);
+    const obstacleBump = this._own(stoneBump.clone());
+    obstacleBump.repeat.set(1, 1);
+    obstacleBump.needsUpdate = true;
     const grassTex = this._own(makeGrassTexture());
     grassTex.repeat.set(10, 8);
 
@@ -184,7 +192,7 @@ export class Environment {
         ring: g(new THREE.TorusGeometry(6.6, 0.22, 8, 40)),
       },
       mat: {
-        stone: m({ color: 0xb4ab92, map: stoneTex }),
+        stone: m({ color: 0xb4ab92, map: stoneTex, bumpMap: stoneBump, bumpScale: 1.6 }),
         groove: m({ color: 0x4e473a }),
         grass: m({ color: 0xffffff, map: grassTex }),
         moss: m({ color: 0x5e7a3a, flatShading: true }),
@@ -192,7 +200,7 @@ export class Environment {
         leaf: m({ color: 0xffffff, flatShading: true }),
         rock: m({ color: 0xffffff, flatShading: true }),
         stem: m({ color: 0xe8e0c8 }),
-        ruin: m({ color: 0xb3a98a, flatShading: true, map: obstacleTex }),
+        ruin: m({ color: 0xb3a98a, flatShading: true, map: obstacleTex, bumpMap: obstacleBump, bumpScale: 1.2 }),
         glowCap,
         crystalPath: m({ color: 0xffffff, map: crystalTex, emissive: 0xffffff, emissiveMap: crystalTex, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.3 }),
         glowLine: this._own(new THREE.MeshBasicMaterial({ color: 0x9ff8ff })),
