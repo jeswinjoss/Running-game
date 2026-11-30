@@ -14,6 +14,22 @@ const DEFAULTS = {
   goalsDone: [],
 };
 
+/** Coerce whatever was read from localStorage into a valid profile (a corrupted or hand-edited save must never crash the game). */
+function sanitize(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = {};
+  for (const [k, def] of Object.entries(DEFAULTS)) {
+    const v = src[k];
+    if (Array.isArray(def)) out[k] = Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+    else if (def === null) out[k] = typeof v === 'string' ? v : null;
+    else if (typeof def === 'number') out[k] = Number.isFinite(v) && v >= 0 ? v : def;
+    else if (typeof def === 'boolean') out[k] = typeof v === 'boolean' ? v : def;
+    else out[k] = typeof v === 'string' ? v : def;
+  }
+  if (!['auto', 'high', 'low'].includes(out.quality)) out.quality = 'auto';
+  return out;
+}
+
 /**
  * Persistent player profile. Reads come from memory; every change just marks the shared store dirty
  * (see store.js), which batches all writes into one.
@@ -21,7 +37,7 @@ const DEFAULTS = {
 export class Profile {
   constructor(store) {
     this.store = store;
-    this.data = { ...DEFAULTS, ...store.data.profile };
+    this.data = sanitize(store.data.profile);
     store.data.profile = this.data;   // same object: edits are persisted automatically on the next flush
   }
 
@@ -45,7 +61,7 @@ export class Profile {
 
   reset() {
     this.store.reset();
-    this.data = { ...DEFAULTS };
+    this.data = sanitize({});
     this.store.data.profile = this.data;
   }
 }

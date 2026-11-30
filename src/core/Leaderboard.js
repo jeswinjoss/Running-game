@@ -4,7 +4,16 @@ const MAX_ENTRIES = 5;
 export class Leaderboard {
   constructor(store) {
     this.store = store;
-    this.entries = store.data.scores;   // lives in the shared, batched store
+    // lives in the shared, batched store; anything malformed in an old / edited save is dropped
+    this.entries = store.data.scores
+      .filter((e) => e && Number.isFinite(e.score))
+      .map((e) => ({
+        score: e.score, distance: Math.floor(Number(e.distance) || 0), coins: Number(e.coins) || 0,
+        characterName: String(e.characterName || 'Explorer'), date: Number(e.date) || Date.now(),
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_ENTRIES);
+    store.data.scores = this.entries;
   }
 
   _save() {

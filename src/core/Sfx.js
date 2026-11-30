@@ -40,22 +40,33 @@ export class Sfx {
     osc.stop(t0 + t + 0.02);
   }
 
+  /** One shared second of white noise: every land / slide / crash reuses it instead of allocating a new buffer. */
+  _noiseBuffer() {
+    if (!this._noiseBuf) {
+      const ctx = this.ctx;
+      const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      this._noiseBuf = buf;
+    }
+    return this._noiseBuf;
+  }
+
   _noise({ t = 0.3, vol = 0.4, freq = 900 }) {
     if (!this.enabled || !this.ctx) return;
     const ctx = this.ctx;
-    const len = Math.floor(ctx.sampleRate * t);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const buf = this._noiseBuffer();
+    const t0 = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value = freq;
     const gain = ctx.createGain();
-    gain.gain.value = vol;
+    gain.gain.setValueAtTime(vol, t0);
+    gain.gain.linearRampToValueAtTime(0.0001, t0 + t);   // linear fade-out, like the old per-sample envelope
     src.connect(filter).connect(gain).connect(this.master);
-    src.start();
+    src.start(t0, Math.random() * Math.max(0, buf.duration - t - 0.01), t);
   }
 
   vibrate(ms) {

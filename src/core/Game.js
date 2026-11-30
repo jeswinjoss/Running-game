@@ -35,6 +35,12 @@ export class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
 
+    // mobile browsers can drop the GL context (low memory, app switch): never leave the player on a black screen
+    this._onContextLost = (e) => { e.preventDefault(); if (this.state === 'running') this.togglePause(); };
+    this._onContextRestored = () => location.reload();
+    canvas.addEventListener('webglcontextlost', this._onContextLost);
+    canvas.addEventListener('webglcontextrestored', this._onContextRestored);
+
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 260);
 
@@ -67,8 +73,19 @@ export class Game {
 
     this._onResize = this._onResize.bind(this);
     this._onVisibility = this._onVisibility.bind(this);
-    window.addEventListener('resize', this._onResize);
-    window.addEventListener('orientationchange', this._onResize);
+    // resize events fire in bursts while dragging a window edge: coalesce them into one resize per frame
+    this._resizeRaf = 0;
+    this._queueResize = () => {
+      if (this._resizeRaf) return;
+      this._resizeRaf = requestAnimationFrame(() => { this._resizeRaf = 0; this._onResize(); });
+    };
+    // browsers report the OLD size right after a rotation, so measure again once the rotation has settled
+    this._onOrientation = () => { this._queueResize(); setTimeout(this._queueResize, 300); };
+    // alt-tabbing away does not hide the page, so pause on window blur as well
+    this._onBlur = () => { if (this.state === 'running') this.togglePause(); };
+    window.addEventListener('resize', this._queueResize);
+    window.addEventListener('orientationchange', this._onOrientation);
+    window.addEventListener('blur', this._onBlur);
     document.addEventListener('visibilitychange', this._onVisibility);
     this._onResize();
 
@@ -161,6 +178,8 @@ export class Game {
     this.stats = { coins: 0, distance: 0, near: 0, maxCombo: 1, powerups: 0, shieldSaves: 0, score: 0, world: 0 };
     this.nextMilestone = MILESTONE_STEP;
     this.deathTimer = 0;
+    this._overT = 0;
+    this._frozenDrawn = false;
     this._dustT = 0;
     this._fxAcc = 0;
     this._shown = { score: -1, coins: -1, dist: -1, mult: -1 };
@@ -300,6 +319,8 @@ export class Game {
   _applyPixelRatio() {
     this.renderer.setPixelRatio(this.maxPR * this.resScale);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    // when the device is struggling (battery saver, or auto-quality had to cut the resolution) also drop the runner's outline pass
+    this.player.setLite(this.quality === 'low' || this.resScale < 0.8);
   }
 
   _onVisibility() {
@@ -341,8 +362,9 @@ export class Game {
       return;
     }
 
-    if (this.state === 'paused') {
-      // nothing moves while paused: draw the frozen frame once (again after a resize) instead of 60x a second
+    if (this.state === 'paused' || (this.state === 'gameover' && (this._overT += dt) > 1.6)) {
+      // nothing moves while paused (or once the game-over tumble has settled): draw the frozen frame once
+      // (again after a resize) instead of 60x a second, which saves a lot of battery on the results screen
       if (this._frozenDrawn) return;
       this._frozenDrawn = true;
     } else {
@@ -429,9 +451,13 @@ export class Game {
 
   dispose() {
     this.renderer.setAnimationLoop(null);
-    window.removeEventListener('resize', this._onResize);
-    window.removeEventListener('orientationchange', this._onResize);
+    window.removeEventListener('resize', this._queueResize);
+    window.removeEventListener('orientationchange', this._onOrientation);
+    window.removeEventListener('blur', this._onBlur);
     document.removeEventListener('visibilitychange', this._onVisibility);
+    this.canvas.removeEventListener('webglcontextlost', this._onContextLost);
+    this.canvas.removeEventListener('webglcontextrestored', this._onContextRestored);
+    cancelAnimationFrame(this._resizeRaf);
     this.input.dispose();
     this.player.dispose();
     this.spawner.dispose();

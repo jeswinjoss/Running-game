@@ -10,6 +10,8 @@ const AVATAR_SCALE = 1.18;
 const DAIS_TOP = 0.5;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
+const TAU = Math.PI * 2;
+const wrapAngle = (a) => a - Math.round(a / TAU) * TAU;   // into (-PI, PI]: easing back takes the short way round
 
 /**
  * The lobby: a dusk-lit jungle temple with a big animated avatar on a glowing rune dais.
@@ -339,6 +341,7 @@ export class LobbyScene {
       if (!this.dragging) return;
       this.dragging = false;
       this.idleSince = this.time;
+      this.spin = wrapAngle(this.spin);
       // a quick tap (not a drag) makes the avatar react
       if (this._dragMoved < 8 && performance.now() - this._dragStart < 350) this.emote();
     };
@@ -397,6 +400,7 @@ export class LobbyScene {
     this._introDone = onDone;
     this.emoteT = 0;
     this.dragging = false;
+    this.spin = wrapAngle(this.spin);
     this.avatar.setMode('run');
     this.particles.burst(0, 0.7, 0.4, 0xffd9a0, 24, 3.4, 0.8, -3, 0.4);
   }
@@ -432,9 +436,12 @@ export class LobbyScene {
 
     // drag-to-spin with inertia, easing back to the default pose when left alone
     if (!this.dragging) {
-      this.spin += this.spinVel;
+      this.spin += this.spinVel * dt * 60;   // spinVel is "radians per frame at 60 fps": keeps inertia identical at any refresh rate
       this.spinVel *= Math.exp(-5 * dt);
-      if (t - this.idleSince > 1.6) this.spin += (0 - this.spin) * (1 - Math.exp(-1.4 * dt));
+      if (t - this.idleSince > 1.6) {
+        this.spin = wrapAngle(this.spin);
+        this.spin += (0 - this.spin) * (1 - Math.exp(-1.4 * dt));
+      }
     }
 
     // scripted emotes: a wave every few seconds so the avatar never feels frozen

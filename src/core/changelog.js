@@ -8,6 +8,19 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.3.0',
+    date: '2026-11-30',
+    title: 'About page & polish',
+    items: [
+      { tag: 'new', text: 'The About menu now opens a full About page: how to play, hazards, power-ups, scoring, both worlds, the runners, daily goals and the update history.' },
+      { tag: 'better', text: 'Runners are cheaper to draw: tiny details no longer cast shadows, parts skip per-frame matrix work, and the ink outline switches off automatically in Battery saver or when Auto graphics has to lower the resolution.' },
+      { tag: 'better', text: 'The Game over screen stops redrawing once the crash has settled, sound effects reuse one noise buffer, and window resizing is coalesced to one update per frame.' },
+      { tag: 'fixed', text: 'Dragging the lobby avatar: the spin inertia no longer depends on your refresh rate, and after a fast spin it eases back the short way instead of unwinding several turns.' },
+      { tag: 'fixed', text: 'The game now pauses when you alt-tab to another window, and a second finger lifting no longer cancels a swipe.' },
+      { tag: 'fixed', text: 'A corrupted save no longer breaks the game, rotating a phone re-fits the view correctly, and a lost graphics context or missing WebGL shows a clear message instead of a black screen.' },
+    ],
+  },
+  {
     version: '4.2.0',
     date: '2026-11-29',
     title: 'Beyond the jungle',

@@ -73,7 +73,11 @@ export class Input {
     }
   }
 
-  _onTouchEnd() { this.touch = null; }
+  _onTouchEnd(e) {
+    if (!this.touch) return;
+    // only the finger that started the swipe ends it (a second finger lifting must not cancel it)
+    for (const t of e.changedTouches) if (t.identifier === this.touch.id) { this.touch = null; return; }
+  }
 
   dispose() {
     window.removeEventListener('keydown', this._onKey);
