@@ -37,6 +37,9 @@ export class Player {
 
   setSkin(skin) { this.character.setSkin(skin); }
 
+  /** Cheaper rendering for slow devices: drops the runner's outline pass. */
+  setLite(on) { this.character.setOutlines(!on); }
+
   get position() { return this.group.position; }
   get height() { return this.group.position.y; }
 

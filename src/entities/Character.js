@@ -22,6 +22,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 
 const BODY_Y = 1.04;
 const OUTLINE = 0x140e0a;
+const MIN_SHADOW_RADIUS = 0.14;   // parts smaller than this (eyes, buckles, fingertips...) don't cast shadows: they are invisible in the shadow map but cost draw calls
 const DEFAULT_SKIN = { gear: 'explorer', shirt: 0xc2562c, pants: 0x3b4a63, hat: 0x7a5a33, pack: 0x4f6b3a, skin: 0xe0ac80, accent: 0xf0c348, hair: 0x3a2417 };
 
 const POSE_KEYS = [
@@ -44,6 +45,9 @@ export class Character {
     this._mat = [];
     this._gearGeo = [];
     this._geoSink = null;
+    this._outlines = [];             // inverted-hull outline meshes of the body
+    this._gearOutlines = [];         // ...and of the swappable gear
+    this._outlinesOn = true;
     this.scarf = [];
     this.cape = [];
     this.gear = null;
@@ -64,11 +68,22 @@ export class Character {
     mesh.position.set(x, y, z);
     mesh.scale.set(sx, sy, sz);
     mesh.rotation.set(rx, ry, rz);
+    if (shadow) {
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      shadow = geometry.boundingSphere.radius * Math.max(sx, sy, sz) >= MIN_SHADOW_RADIUS;
+    }
     mesh.castShadow = shadow;
+    // parts never move relative to their pivot: bake the local matrix once instead of re-composing it every frame
+    mesh.updateMatrix();
+    mesh.matrixAutoUpdate = false;
     if (this._outline && outline) {
       const o = new THREE.Mesh(geometry, this._outlineMat);
       o.scale.setScalar(1.075);
+      o.updateMatrix();
+      o.matrixAutoUpdate = false;
+      o.visible = this._outlinesOn;
       mesh.add(o);
+      (this._geoSink ? this._gearOutlines : this._outlines).push(o);
     }
     parent.add(mesh);
     return mesh;
@@ -166,6 +181,7 @@ export class Character {
   _clearGear() {
     this._gearGeo.forEach((g) => g.dispose());
     this._gearGeo = [];
+    this._gearOutlines = [];
     this.gearHead.clear();
     this.gearBody.clear();
     this.scarf = [];
@@ -286,6 +302,14 @@ export class Character {
     if (c.hair !== undefined) m.hair.color.set(c.hair);
     const gear = c.gear || 'explorer';
     if (gear !== this.gear) { this._clearGear(); this._buildGear(gear); }
+  }
+
+  /** Toggle the ink outline (it doubles the draw calls of every part, so slow devices turn it off). */
+  setOutlines(on) {
+    if (!this._outline || on === this._outlinesOn) return;
+    this._outlinesOn = on;
+    for (const o of this._outlines) o.visible = on;
+    for (const o of this._gearOutlines) o.visible = on;
   }
 
   setMode(mode) { this.mode = mode; }
