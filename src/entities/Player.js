@@ -132,6 +132,11 @@ export class Player {
       }
     } else {
       this._lateral *= 0.9;
+      if (g.position.y > 0) {            // died in mid-air: keep falling instead of hovering
+        this.vy -= PLAYER.gravity * dt;
+        g.position.y = Math.max(0, g.position.y + this.vy * dt);
+        if (g.position.y === 0) this.vy = 0;
+      }
     }
 
     // pick the pose

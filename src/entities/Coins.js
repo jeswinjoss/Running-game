@@ -32,6 +32,13 @@ export class CoinPool {
     this.reset();
   }
 
+  /** 0: gold coins, 1: glowing star shards (Aurora Realm). */
+  setTheme(w) {
+    this._material.color.set(w ? 0x9ff0ff : 0xf6c542);
+    this._material.emissive.set(w ? 0x2a4aa8 : 0x7a4a00);
+    this._material.emissiveIntensity = w ? 0.9 : 0.55;
+  }
+
   spawn(x, y, z) {
     for (let i = 0; i < this.count; i++) {
       if (this.active[i]) continue;

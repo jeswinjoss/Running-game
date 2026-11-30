@@ -234,7 +234,7 @@ export class Character {
     const m = this.m, H = this.gearHead, B = this.gearBody;
     // peaked cap
     this._part(H, new THREE.SphereGeometry(0.35, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), m.hat, { y: 0.13, sy: 0.9 });
-    this._part(H, new RoundedBoxGeometry(0.38, 0.03, 0.28, 2, 0.012), m.hat, { y: 0.14, z: -0.38, rx: 0.16 });
+    this._part(H, new RoundedBoxGeometry(0.38, 0.03, 0.28, 2, 0.012), m.hat, { y: 0.14, z: -0.38, rx: -0.16 });
     this._part(H, new THREE.SphereGeometry(0.035, 8, 8), m.accent, { y: 0.45, outline: false });
     // goggles pushed up onto the cap
     this._part(H, new THREE.TorusGeometry(0.352, 0.028, 6, 24), m.leather, { y: 0.22, rx: Math.PI / 2, outline: false });
@@ -410,14 +410,17 @@ export class Character {
     this.torso.scale.y = 1 + p.breath;
     this.head.rotation.set(p.headX + this._look.y * 0.35, p.headY + this._look.x * 0.7, -p.roll * 0.5);
 
-    this.legL.rotation.set(p.lhip, 0, -p.spread);
-    this.legR.rotation.set(p.rhip, 0, p.spread);
-    this.kneeL.rotation.x = p.lknee;
-    this.kneeR.rotation.x = p.rknee;
-    this.armL.rotation.set(p.lsh, 0, p.lshz);
-    this.armR.rotation.set(p.rsh, 0, p.rshz);
-    this.elbowL.rotation.x = p.lel;
-    this.elbowR.rotation.x = p.rel;
+    // Pose values use the convention "negative = swing FORWARD, knees/elbows positive = flexed".
+    // A limb hanging down from its pivot swings forward (-z) with a POSITIVE x rotation, so the
+    // limb joints are negated here. (Applying them un-negated bent knees forward and put the hands behind the back.)
+    this.legL.rotation.set(-p.lhip, 0, -p.spread);
+    this.legR.rotation.set(-p.rhip, 0, p.spread);
+    this.kneeL.rotation.x = -p.lknee;
+    this.kneeR.rotation.x = -p.rknee;
+    this.armL.rotation.set(-p.lsh, 0, p.lshz);
+    this.armR.rotation.set(-p.rsh, 0, p.rshz);
+    this.elbowL.rotation.x = -p.lel;
+    this.elbowR.rotation.x = -p.rel;
 
     // cloth: scarf / cape stream behind the runner; calmer when standing still
     const wind = running || this.mode === 'jump' ? 0.5 + Math.min(1, speed * 0.5) : this.mode === 'slide' ? 0.3 : 0.12;
@@ -428,7 +431,7 @@ export class Character {
     }
     for (let i = 0; i < this.cape.length; i++) {
       const seg = this.cape[i];
-      seg.rotation.x = 0.06 + wind * 0.32 + Math.sin(this.time * 6.5 - i * 0.9) * 0.12 * wind;
+      seg.rotation.x = -(0.06 + wind * 0.32 + Math.sin(this.time * 6.5 - i * 0.9) * 0.12 * wind);   // trails behind (+z)
       seg.rotation.z = -p.roll * 0.8 + Math.sin(this.time * 4 - i) * 0.05 * wind;
     }
   }
