@@ -71,6 +71,8 @@ export class Game {
     this.fpsEl = document.getElementById('fps');
     this._pf = { frames: 0, time: 0, lastAdapt: 0 };
     this.resScale = 1;
+    // lobby frame pacing (see _lobbyFrame): stays at 0 (every frame) on any normal device
+    this._lobby = { acc: 0, gap: 0, ema: 0, n: 0 };
     this.setQuality(quality);
 
     this._onResize = this._onResize.bind(this);
@@ -359,8 +361,7 @@ export class Game {
     this._perf(raw);
 
     if (this.state === 'ready') {
-      this.lobby.update(dt);
-      this.renderer.render(this.lobby.scene, this.lobby.camera);
+      this._lobbyFrame(raw);
       return;
     }
 
@@ -373,6 +374,33 @@ export class Game {
       this._step(dt);
     }
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /**
+   * Lobby frame. On a normal device this renders every frame, exactly as before. If rendering turns out to be very
+   * expensive (no GPU, software rendering, a very weak phone) it paces itself: it renders less often so the main thread
+   * stays free for taps and scrolling, and in 'auto' quality it drops the resolution once, right away, instead of
+   * waiting for the slow one-step-per-few-seconds adaptation.
+   */
+  _lobbyFrame(raw) {
+    const L = this._lobby;
+    L.acc += raw;
+    if (L.acc < L.gap) return;
+    const dt = Math.min(L.acc, L.gap > 0 ? 0.25 : 0.05);
+    L.acc = 0;
+    this.lobby.update(dt);
+    const t0 = performance.now();
+    this.renderer.render(this.lobby.scene, this.lobby.camera);
+    if (++L.n <= 3) return;                           // the first frames include shader compilation: not representative
+    const cost = performance.now() - t0;
+    L.ema = L.ema ? L.ema * 0.7 + cost * 0.3 : cost;
+    L.gap = L.ema <= 14 ? 0 : Math.min(1.5, (L.ema * (L.ema > 100 ? 4 : 3)) / 1000);
+    if (L.ema > 45 && this.quality === 'auto' && this.resScale > 0.65) {
+      this.resScale = 0.65;
+      this._pf.lastAdapt = performance.now();
+      this._applyPixelRatio();
+      L.ema = 0; L.n = 3;                              // measure again at the new resolution
+    }
   }
 
   _step(dt) {
