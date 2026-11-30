@@ -17,6 +17,16 @@ function el(tag, cls, text) {
 }
 const fmt = (n) => Math.floor(n).toLocaleString();
 
+/* ---------------- boot ----------------
+ * The static lobby (title, Play button, menu) is plain HTML + CSS, so it can be painted before any of the heavy
+ * work below runs: building the 3D world, compiling shaders, procedural textures. boot() is therefore started
+ * right after the first paint instead of during page load, which gives a much earlier first/largest paint. */
+let playTappedEarly = false;
+const rememberEarlyPlay = () => { playTappedEarly = true; };
+$('playBtn').addEventListener('click', rememberEarlyPlay);
+
+function boot() {
+$('playBtn').removeEventListener('click', rememberEarlyPlay);
 /* ---------------- core objects ---------------- */
 const profile = new Profile(store);
 const goals = new Goals(profile);
@@ -96,6 +106,7 @@ function openView(name) {
   $('drawerTitle').textContent = VIEW_TITLES[name];
   $('drawerBack').classList.toggle('hidden', name === 'menu');
   $('drawerBody')?.scrollTo?.(0, 0);
+  if (name === 'characters') buildCharGrid();
   if (name === 'leaderboard') renderLeaderboard();
   if (name === 'goals') renderGoals();
   if (name === 'news') { renderNews(); markNewsSeen(); }
@@ -147,8 +158,14 @@ $('versionLabel').textContent = `Temple Runner v${APP_VERSION}`;
 
 /* ---------------- characters ---------------- */
 const charGrid = $('charGrid');
-const thumbs = game.renderCharacterThumbs(CHARACTERS);   // one portrait render per runner, done once at startup
-CHARACTERS.forEach((c, i) => {
+let charGridBuilt = false;
+// One portrait render per runner. Built once, when the browser is idle or the Characters menu is first opened,
+// so these renders never delay the first paint or the first lobby frame.
+function buildCharGrid() {
+  if (charGridBuilt) return;
+  charGridBuilt = true;
+  const thumbs = game.renderCharacterThumbs(CHARACTERS);
+  CHARACTERS.forEach((c, i) => {
   const card = el('button', 'char-card');
   card.dataset.id = c.id;
   card.setAttribute('aria-label', `${c.name}: ${c.tag}`);
@@ -157,7 +174,9 @@ CHARACTERS.forEach((c, i) => {
   card.append(thumb, el('span', 'pick', '\u2713'), el('h3', '', c.name), el('p', '', c.tag));
   card.addEventListener('click', () => { sfx.click(); selectCharacter(c.id, true); });
   charGrid.appendChild(card);
-});
+  });
+  [...charGrid.children].forEach((card) => card.classList.toggle('selected', card.dataset.id === selectedId));
+}
 
 function selectCharacter(id, celebrate = false) {
   selectedId = id;
@@ -431,3 +450,15 @@ window.addEventListener('pageshow', (e) => {
 $('newsToast').classList.toggle('hidden', !hasUnseen());
 showLobby();
 game.run();
+// pre-build the Characters menu while the browser is idle (never during a run)
+const whenIdle = window.requestIdleCallback ? (f) => window.requestIdleCallback(f, { timeout: 3000 }) : (f) => setTimeout(f, 1500);
+whenIdle(() => { if (game.state === 'ready') buildCharGrid(); });
+// Play was tapped while the game was still loading: honour it now
+if (playTappedEarly) $('playBtn').click();
+}
+
+let booted = false;
+function bootOnce() { if (booted) return; booted = true; boot(); }
+// two chained callbacks = "after the next frame has been painted"; the timer is a fallback for background tabs
+requestAnimationFrame(() => setTimeout(bootOnce, 0));
+setTimeout(bootOnce, 1500);
