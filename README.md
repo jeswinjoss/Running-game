@@ -45,3 +45,11 @@ open the game with `?score=9900` (every run then starts with that score). World 
 
 ## Clean URLs (Vercel)
 `vercel.json` enables `cleanUrls`, so `about.html` is served at `/about` and `/about.html` / `/index.html` redirect (301) to `/about` and `/`. Internal links, canonical tags and `sitemap.xml` all use the clean form.
+
+## Performance notes
+- `src/main.js` builds the 3D game in `boot()`, started right after the first paint, so the static lobby shows immediately. A Play tap during loading is remembered and honoured.
+- The Characters menu portraits are rendered when the browser is idle (or when the menu is first opened), not at startup.
+- Lobby frame pacing (`Game._lobbyFrame`): normal devices render every frame; if a frame is very expensive (software rendering, very weak phones) it renders less often and, in Auto quality, lowers the resolution once.
+- Tag Manager loads after the page `load` event when idle. The AdSense tag stays in `<head>` as Google requires for verification.
+- `vite.config.js` inlines the small built CSS file into `index.html` (no extra render-blocking request).
+- `vercel.json` sets long cache headers for hashed assets and a week for icons / share image.

@@ -213,11 +213,22 @@ footer{border-top:1px solid var(--line);padding:26px 0 calc(26px + env(safe-area
 </style>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3414397064083713"
      crossorigin="anonymous"></script>
-<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KMT5Q8KV"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
+  /* Tag Manager is loaded after the page has finished loading and the browser is idle, so it never competes with the game for the first paint */
+  (function () {
+    var load = function () {
+      window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+      var s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-KMT5Q8KV';
+      document.head.appendChild(s);
+    };
+    var idle = function () { if (window.requestIdleCallback) window.requestIdleCallback(load, { timeout: 4000 }); else setTimeout(load, 2500); };
+    if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle);
+  })();
 </script>
 </head>
 <body>

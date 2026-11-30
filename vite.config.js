@@ -25,9 +25,39 @@ const seoPlugin = () => ({
   },
 });
 
+/**
+ * Performance helper: inlines the (small) built stylesheet into index.html so the first paint does not wait for a
+ * second request. Runs after Vite's own HTML step; if anything looks unexpected it leaves the page untouched.
+ */
+const inlineCssPlugin = () => ({
+  name: 'temple-runner-inline-css',
+  apply: 'build',
+  enforce: 'post',
+  generateBundle(_options, bundle) {
+    try {
+      const text = (src) => (typeof src === 'string' ? src : Buffer.from(src).toString('utf8'));
+      for (const [name, file] of Object.entries(bundle)) {
+        if (file.type !== 'asset' || !name.endsWith('.html')) continue;
+        const html = text(file.source);
+        const out = html.replace(/<link\b[^>]*\brel="stylesheet"[^>]*>/g, (tag) => {
+          const m = tag.match(/\bhref="([^"]+\.css)"/);
+          if (!m) return tag;
+          const base = m[1].split('/').pop();
+          const key = Object.keys(bundle).find((k) => k.split('/').pop() === base);
+          const css = key && bundle[key].type === 'asset' ? text(bundle[key].source) : null;
+          return css && !css.includes('</style') ? `<style>${css}</style>` : tag;
+        });
+        if (out !== html) file.source = out;
+      }
+    } catch (err) {
+      this.warn(`inline CSS skipped: ${err.message}`);
+    }
+  },
+});
+
 export default defineConfig({
   base: './', // relative asset paths so it works on GitHub Pages subpaths (/Running-game/)
-  plugins: [seoPlugin()],
+  plugins: [seoPlugin(), inlineCssPlugin()],
   // public/ is copied to the site root as-is: that is where the Google Search Console
   // verification file (googlef4b28a59ab1b6810.html) lives, so it is served at /googlef4b28a59ab1b6810.html
   publicDir: 'public',
