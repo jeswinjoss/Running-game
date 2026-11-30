@@ -167,11 +167,47 @@ kbd{font-family:var(--body);font-weight:800;font-size:.82rem;padding:3px 9px;bor
 .final h2{font-size:clamp(1.8rem,6vw,3rem);color:var(--gold-hi);margin-bottom:12px}
 footer{border-top:1px solid var(--line);padding:26px 0 calc(26px + env(safe-area-inset-bottom,0px));text-align:center;font-size:.85rem;opacity:.7}
 
+/* mobile menu (slide-in drawer) */
+.menu-btn{display:none;flex:none;width:44px;height:44px;margin-left:auto;padding:0;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--gold-hi);cursor:pointer;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+.menu-btn svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.menu-btn .x{display:none}
+.menu-btn[aria-expanded="true"] .bars{display:none}
+.menu-btn[aria-expanded="true"] .x{display:block}
+.scrim{display:none}
+@media (max-width:820px){
+  /* backdrop-filter would trap the fixed drawer inside the bar, so use a solid bar on mobile */
+  nav.top{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(11,24,16,.97)}
+  nav.top .wrap{gap:10px}
+  .menu-btn{display:flex;margin-left:0}
+  nav.top .btn.small{margin-left:auto}
+  .links{position:fixed;top:0;right:0;bottom:0;width:min(82vw,320px);z-index:40;flex:none;flex-direction:column;gap:2px;overflow-y:auto;overflow-x:hidden;
+    padding:calc(env(safe-area-inset-top,0px) + 72px) 14px calc(env(safe-area-inset-bottom,0px) + 24px);
+    background:rgba(11,24,16,.98);border-left:1px solid var(--line);box-shadow:-18px 0 40px rgba(0,0,0,.5);
+    transform:translateX(105%);visibility:hidden;transition:transform .28s ease,visibility 0s linear .28s;overscroll-behavior:contain}
+  .links.open{transform:none;visibility:visible;transition:transform .28s ease}
+  .links a{font-size:1.02rem;padding:14px 16px;border-radius:10px;opacity:.92;white-space:normal}
+  .links a[aria-current]{box-shadow:inset 3px 0 0 var(--gold)}
+  .scrim{display:block;position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .28s ease}
+  .scrim.open{opacity:1;pointer-events:auto}
+  .menu-btn{position:relative;z-index:50}
+  body.menu-open{overflow:hidden}
+}
+
 @media (max-width:560px){
   .hero{padding:48px 0 44px}
   section{padding:42px 0}
   .brand{font-size:.9rem}
+  .wrap{padding:0 16px}
+  .card{padding:16px}
+  .hero .tagline{font-size:1rem}
+  .hero .cta .btn{flex:1 1 100%;text-align:center}
+  .table th,.table td{padding:9px 10px;font-size:.88rem}
+  .tips li{padding:12px 14px}
+  .world{min-height:200px}
+  .final{padding:52px 0}
+  nav.top .btn.small{padding:8px 12px}
 }
+@media (max-width:360px){.brand{font-size:.78rem;letter-spacing:.03em}}
 @media (prefers-reduced-motion:reduce){.lane{animation:none}html{scroll-behavior:auto}}
 @media print{nav.top,.final,.skip{display:none}body::before{display:none}body{background:#fff;color:#000}.card,.table-wrap,.tips li{border-color:#999;background:none;clip-path:none}h1,h2,h3,.hero h1,.sec-head h2{color:#000;background:none;-webkit-text-fill-color:#000}}
 </style>
@@ -192,8 +228,14 @@ footer{border-top:1px solid var(--line);padding:26px 0 calc(26px + env(safe-area
       <a href="#goals">Goals</a>
       <a href="#news">Updates</a>
     </div>
-    <a class="btn primary small" href="index.html">Play</a>
+    <a class="btn primary small" href="/">Play</a>
+    <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks">
+      <svg class="bars" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      <svg class="x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+
   </div>
+  <div class="scrim" id="scrim"></div>
 </nav>
 <main id="main">
 
@@ -203,7 +245,7 @@ footer{border-top:1px solid var(--line);padding:26px 0 calc(26px + env(safe-area
     <h1>Temple Runner</h1>
     <p class="tagline">An endless runner through crumbling ruins. Dodge, slide and leap, chain coins into huge combos, and sprint far enough to open a portal to another world.</p>
     <div class="cta">
-      <a class="btn primary" href="index.html">Play now</a>
+      <a class="btn primary" href="/">Play now</a>
       <a class="btn ghost" href="#play">How to play</a>
     </div>
     <div class="badges">
@@ -548,17 +590,36 @@ footer{border-top:1px solid var(--line);padding:26px 0 calc(26px + env(safe-area
   <div class="wrap">
     <h2>The temple is waiting</h2>
     <p style="margin:0 0 24px;opacity:.88">How far can you run?</p>
-    <a class="btn primary" href="index.html">Start running</a>
+    <a class="btn primary" href="/">Start running</a>
   </div>
 </div>
 
 </main>
 
 <footer>
-  <div class="wrap">Temple Runner v4.4.0 · <a href="index.html">Play</a> · <a href="#top">Back to top</a></div>
+  <div class="wrap">Temple Runner v4.4.0 · <a href="/">Play</a> · <a href="#top">Back to top</a></div>
 </footer>
 
 <script>
+(function () {
+  var btn = document.getElementById('menuBtn'), panel = document.getElementById('navLinks'), scrim = document.getElementById('scrim');
+  var mq = matchMedia('(max-width: 820px)');
+  function setMenu(open) {
+    panel.classList.toggle('open', open);
+    scrim.classList.toggle('open', open);
+    document.body.classList.toggle('menu-open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    if (mq.matches) { if (open) panel.removeAttribute('inert'); else panel.setAttribute('inert', ''); }
+  }
+  function sync() { if (mq.matches) { if (!panel.classList.contains('open')) panel.setAttribute('inert', ''); } else { panel.removeAttribute('inert'); setMenu(false); } }
+  btn.addEventListener('click', function () { setMenu(!panel.classList.contains('open')); });
+  scrim.addEventListener('click', function () { setMenu(false); });
+  panel.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && panel.classList.contains('open')) { setMenu(false); btn.focus(); } });
+  (mq.addEventListener ? mq.addEventListener('change', sync) : mq.addListener(sync));
+  sync();
+})();
 (function () {
   if (!('IntersectionObserver' in window)) return;
   var links = {}, nav = document.getElementById('navLinks');
@@ -572,6 +633,7 @@ footer{border-top:1px solid var(--line);padding:26px 0 calc(26px + env(safe-area
       if (!a || !e.isIntersecting || a === current) return;
       if (current) current.removeAttribute('aria-current');
       current = a; a.setAttribute('aria-current', 'true');
+      if (matchMedia('(max-width: 820px)').matches) return;
       var left = a.offsetLeft - nav.clientWidth / 2 + a.offsetWidth / 2;
       nav.scrollTo({ left: left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });

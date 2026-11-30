@@ -38,8 +38,10 @@ open the game with `?score=9900` (every run then starts with that score). World 
 
 ## SEO & Google Search Console
 - `public/googlef4b28a59ab1b6810.html` is the Search Console verification file. Everything in `public/` is copied to the site root on build, so it is served at `https://YOUR-SITE/googlef4b28a59ab1b6810.html`. Keep it deployed permanently or verification is lost.
-- Build with your real address so canonical tags, the social image and `sitemap.xml` are generated:
-  `SITE_URL=https://your-domain.com/ npm run build` (PowerShell: `$env:SITE_URL="https://your-domain.com/"; npm run build`).
-  Then in Search Console submit `https://your-domain.com/sitemap.xml`.
+- Site: https://www.templerunner.online/ . `public/sitemap.xml` and `public/robots.txt` are plain files (edit them if the domain changes); canonical tags default to this domain (override with `SITE_URL`).
+- In Search Console submit `https://www.templerunner.online/sitemap.xml`.
 - Titles, descriptions, keywords, Open Graph/Twitter tags and JSON-LD live in `index.html` and `about.html`.
 - Icons, `manifest.webmanifest` and `og-image.jpg` are in `public/`.
+
+## Clean URLs (Vercel)
+`vercel.json` enables `cleanUrls`, so `about.html` is served at `/about` and `/about.html` / `/index.html` redirect (301) to `/about` and `/`. Internal links, canonical tags and `sitemap.xml` all use the clean form.
