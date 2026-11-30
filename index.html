@@ -8,12 +8,38 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Temple Runner</title>
-  <meta name="description" content="Temple Runner: an endless jungle-temple runner. Dodge, slide and leap through the ruins, chain coins and cross a portal into the Aurora Realm. Free, in your browser." />
+  <title>Temple Runner – Free Online Endless Runner Game | Play Browser Games</title>
+  <meta name="description" content="Play Temple Runner free online: a 3D endless runner browser game. Dodge, slide and jump through jungle ruins, chain coins, grab power-ups and cross a portal into the Aurora Realm. No download, works on phone and PC." />
+  <meta name="keywords" content="web games, browser games, online games, free online games, games online, play games online, endless runner, running game, temple runner, 3D runner game, HTML5 games, no download games, mobile browser games, arcade games" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="author" content="Jeswin Jose" />
+  <meta name="application-name" content="Temple Runner" />
+  <meta name="apple-mobile-web-app-title" content="Temple Runner" />
+  <meta name="format-detection" content="telephone=no" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Temple Runner" />
-  <meta property="og:description" content="An endless jungle-temple runner that runs in your browser. How far can you run?" />
+  <meta property="og:site_name" content="Temple Runner" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="Temple Runner – Free Online Endless Runner Game" />
+  <meta property="og:description" content="A free 3D endless runner you play in your browser. Dodge, slide and leap through the ruins. How far can you run?" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Temple Runner – Free Online Endless Runner Game" />
+  <meta name="twitter:description" content="Free browser game: run, jump and slide through a jungle temple, then cross a portal into the Aurora Realm." />
+  <!--SEO_URLS-->
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+  <link rel="shortcut icon" href="/favicon.ico" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@graph":[
+    {"@type":"VideoGame","name":"Temple Runner","alternateName":["Temple Runner online","Temple Runner browser game"],"description":"A free 3D endless runner browser game. Dodge, slide and jump through jungle-temple ruins, chain coins into combos, collect power-ups and cross a portal into the Aurora Realm.","genre":["Endless runner","Arcade","Action"],"gamePlatform":["Web browser","Mobile browser","Desktop browser"],"applicationCategory":"Game","operatingSystem":"Any","playMode":"SinglePlayer","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Jeswin Jose","url":"https://www.jeswinjose.online"}},
+    {"@type":"FAQPage","mainEntity":[
+      {"@type":"Question","name":"Is Temple Runner free to play online?","acceptedAnswer":{"@type":"Answer","text":"Yes. Temple Runner is a free browser game. There is nothing to download or install and no account is needed."}},
+      {"@type":"Question","name":"How do I play Temple Runner?","acceptedAnswer":{"@type":"Answer","text":"On a keyboard use the arrow keys or A and D to change lane, Up or Space to jump and Down or S to slide. On a phone or tablet swipe in any direction."}},
+      {"@type":"Question","name":"Does Temple Runner work on mobile?","acceptedAnswer":{"@type":"Answer","text":"Yes. It runs in any modern mobile or desktop browser and adapts its graphics quality to your device."}}
+    ]}
+  ]}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- fonts load without blocking first paint (the game falls back to system fonts until they arrive) -->
@@ -22,7 +48,7 @@
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
-  <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:#e8d9b0;background:#0f1d14;font-family:sans-serif">Temple Runner needs JavaScript to run.</p></noscript>
+  <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:#e8d9b0;background:#0f1d14;font-family:sans-serif">Temple Runner is a free online endless runner browser game. Turn on JavaScript to play.</p></noscript>
   <canvas id="game" aria-label="Temple Runner game"></canvas>
   <div id="speedFx" aria-hidden="true"></div>
   <div id="portalFlash" aria-hidden="true"></div>
@@ -78,6 +104,12 @@
     <button class="news-toast hidden" id="newsToast">
       <span class="news-tag">New</span><span id="newsToastText">See what's new</span><span class="x" id="newsToastClose" aria-label="Dismiss">&times;</span>
     </button>
+
+    <div class="sr-only" id="seoText">
+      <h2>Play Temple Runner, a free online endless runner game</h2>
+      <p>Temple Runner is a free 3D browser game. Run through a lost jungle temple, dodge barriers, slide under arches, jump gaps, collect coins, chain combos and grab shield, magnet and double score power-ups. Reach 10,000 points to open a portal to the Aurora Realm. It works in your web browser on phone, tablet and PC with no download.</p>
+      <p><a href="about.html">How to play Temple Runner: controls, power-ups, worlds and runners</a></p>
+    </div>
 
     <div class="scrim" id="scrim"></div>
 
