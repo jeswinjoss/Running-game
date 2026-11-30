@@ -1,4 +1,4 @@
-# Temple Runner v4.1.0
+# Temple Runner v4.2.0
 
 Endless jungle-temple runner built with three.js + Vite.
 
@@ -28,3 +28,9 @@ Add or change runners in `src/core/characters.js`. `gear` picks the accessory se
 
 ## Saving
 `src/core/store.js` keeps one localStorage key, reads it once and batches writes.
+
+## Worlds
+`WORLDS` in `src/core/constants.js` sets the score that opens each portal (Aurora Realm = 10,000). To test it quickly
+open the game with `?score=9900` (every run then starts with that score). World visuals live in
+`world/TrackSegment.js` (decor), `world/Environment.js` (materials, backdrop, sky palette in `core/gfx.js`) and
+`entities/Obstacles.js` (obstacle looks per world).

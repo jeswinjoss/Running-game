@@ -13,6 +13,7 @@
 <body>
   <canvas id="game"></canvas>
   <div id="speedFx" aria-hidden="true"></div>
+  <div id="portalFlash" aria-hidden="true"></div>
 
   <!-- ================= HUD ================= -->
   <div id="hud" class="hidden" aria-live="polite">
@@ -21,12 +22,13 @@
       <div class="stat"><span class="label">Coins</span><span id="coins">0</span></div>
       <div class="stat"><span class="label">Distance</span><span id="distance">0m</span></div>
     </div>
-    <button id="pauseBtn" aria-label="Pause">&#10074;&#10074;</button>
+    <button id="pauseBtn" aria-label="Pause" tabindex="-1">&#10074;&#10074;</button>
     <div class="hud-center">
       <div id="combo" class="combo hidden">x2</div>
       <div id="fxRow" class="fx-row"></div>
     </div>
     <div id="toast" class="toast" role="status"></div>
+    <div id="worldBanner" class="world-banner" role="status"><small>Portal crossed</small><b id="worldName"></b><span>New world, new dangers</span></div>
     <span id="fps" hidden>-- fps</span>
   </div>
 
@@ -154,6 +156,7 @@
       <div><b id="finalCoins">0</b><span>Coins</span></div>
       <div><b id="finalNear">0</b><span>Close calls</span></div>
     </div>
+    <p class="world-reached hidden" id="finalWorld"></p>
     <p class="hint best" id="bestHint"></p>
     <ul class="goal-done" id="goalsDone"></ul>
     <button class="btn primary" id="restartBtn">Run again</button>
