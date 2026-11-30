@@ -8,6 +8,19 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.2.0',
+    date: '2026-11-29',
+    title: 'Beyond the jungle',
+    items: [
+      { tag: 'new', text: 'Reach 10,000 points and a portal opens: you cross into the Aurora Realm, a completely different world with a crystal bridge over a sea of clouds, twin moons, drifting aurora, floating islands and its own cycle of colours.' },
+      { tag: 'new', text: 'New obstacles in the Aurora Realm: crystal clusters, arcane gateways, void monoliths and a full-width energy wave you must jump. Coins become glowing star shards.' },
+      { tag: 'new', text: 'A new music score for the Aurora Realm, and a new daily goal for reaching it.' },
+      { tag: 'fixed', text: 'The runner\'s limbs were inverted: hands swung behind the back and knees bent forward. Arms, legs and cape now move the right way.' },
+      { tag: 'fixed', text: 'Close calls are no longer awarded while invulnerable, and a runner who crashes mid-jump now falls to the ground instead of hovering.' },
+      { tag: 'fixed', text: 'Clicking the pause button no longer steals the Space key from jumping.' },
+    ],
+  },
+  {
     version: '4.1.0',
     date: '2026-11-29',
     title: 'Music & four distinct runners',

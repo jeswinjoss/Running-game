@@ -9,7 +9,7 @@ import { ParticleSystem } from '../entities/Particles.js';
 import { POWERUP_KINDS } from '../entities/Powerups.js';
 import { Environment } from '../world/Environment.js';
 import { Spawner } from '../world/Spawner.js';
-import { RUN, SCORE, POWERUP, COMBO, MILESTONE_STEP } from './constants.js';
+import { RUN, SCORE, POWERUP, COMBO, MILESTONE_STEP, WORLDS, PORTAL_TIME } from './constants.js';
 
 const DEATH_TIME = 0.9; // seconds of slow-motion tumble before the Game over screen
 
@@ -55,6 +55,9 @@ export class Game {
       .on('up', () => this.state === 'running' && this.player.jump())
       .on('down', () => this.state === 'running' && this.player.slide())
       .on('pause', () => this.togglePause());
+
+    // testing aid: open the game with ?score=9900 to start every run near the portal
+    this.startScore = Math.max(0, Number(new URLSearchParams(location.search).get('score')) || 0);
 
     this.clock = new THREE.Clock();
     this.fpsEl = document.getElementById('fps');
@@ -147,18 +150,22 @@ export class Game {
     this.distance = 0;
     this.coins = 0;
     this.score = 0;
-    this.scoreF = 0;
+    this.scoreF = this.startScore;
     this.speed = RUN.baseSpeed;
+    this.portal = 0;           // > 0 while the portal flash is covering the screen
+    this.dustColor = 0xcfc29a;
     this.chain = 0;
     this.comboTimer = 0;
     this.mult = 1;
     this.fx = { shield: false, magnet: 0, double: 0, invuln: 0 };
-    this.stats = { coins: 0, distance: 0, near: 0, maxCombo: 1, powerups: 0, shieldSaves: 0, score: 0 };
+    this.stats = { coins: 0, distance: 0, near: 0, maxCombo: 1, powerups: 0, shieldSaves: 0, score: 0, world: 0 };
     this.nextMilestone = MILESTONE_STEP;
     this.deathTimer = 0;
     this._dustT = 0;
     this._fxAcc = 0;
     this._shown = { score: -1, coins: -1, dist: -1, mult: -1 };
+    if (this.world) this._setWorld(0, true);
+    this.world = 0;
     this.spawner.reset();
     this.player.reset();
     this.particles.clear();
@@ -219,6 +226,26 @@ export class Game {
     this._emitFx(true);
   }
 
+  /** Score threshold reached: start the portal. The world swaps while the flash hides the screen. */
+  _beginPortal() {
+    this.portal = PORTAL_TIME;
+    this.spawner.clearAhead();
+    this.particles.burst(this.player.position.x, 1.4, 0, 0xc8a8ff, 40, 7, 1, -1, 0.6);
+    this.cameraRig.kick(8);
+    this.cameraRig.shake(0.35);
+    this.sfx.portal();
+    this._evt('portal-start');
+  }
+
+  _setWorld(w, silent = false) {
+    this.world = w;
+    this.stats.world = Math.max(this.stats.world, w);
+    this.env.setWorld(w, this.distance);
+    this.spawner.setWorld(w);
+    this.dustColor = w ? 0xc6b4ff : 0xcfc29a;
+    if (!silent) this._evt('world', { index: w, name: WORLDS[w].name });
+  }
+
   _onNear(n) {
     this.stats.near += n;
     this._bumpChain(COMBO.nearBonus * n);
@@ -245,6 +272,7 @@ export class Game {
   }
 
   _die() {
+    if (this.portal > 0) { this.portal = 0; this._setWorld(1); this._evt('portal-end'); }
     this.state = 'dying';
     this.deathTimer = 0;
     this.player.die();
@@ -357,10 +385,16 @@ export class Game {
         else this._die();
       }
 
+      if (this.portal > 0) {
+        this.portal -= dt;
+        if (this.portal <= 0) { this.portal = 0; this._setWorld(1); this._evt('portal-end'); }
+      }
+
       if (this.state === 'running') {
         this.distance += travel;
         this.scoreF += travel * SCORE.perMetre * (fx.double > 0 ? 2 : 1);
         this.speed = Math.min(RUN.maxSpeed, RUN.baseSpeed + this.distance * RUN.speedPerDistance);
+        if (this.world === 0 && this.portal === 0 && this.scoreF >= WORLDS[1].score) this._beginPortal();
         while (this.distance >= this.nextMilestone) {
           this.scoreF += SCORE.milestone;
           this._evt('milestone', this.nextMilestone);
@@ -372,7 +406,7 @@ export class Game {
         this._dustT -= dt;
         if (this._dustT <= 0 && this.player.grounded && !this.player.sliding) {
           this._dustT = 0.085;
-          this.particles.burst(this.player.position.x, 0.1, 0.35, 0xcfc29a, 1, 1.4, 0.5, -1, 0.5);
+          this.particles.burst(this.player.position.x, 0.1, 0.35, this.dustColor, 1, 1.4, 0.5, -1, 0.5);
         }
         this._emitScore();
         this._fxAcc += dt;

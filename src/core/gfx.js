@@ -80,6 +80,41 @@ export function makeGrassTexture(size = 256) {
   }, { repeat: true });
 }
 
+/** Dark crystal tiles with glowing seams (used as both colour map and emissive map). */
+export function makeCrystalPathTexture(size = 256) {
+  return canvasTexture(size, size, (g, s) => {
+    g.fillStyle = '#1a1038'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 500; i++) {
+      g.fillStyle = `rgba(${60 + Math.random() * 60 | 0},${40 + Math.random() * 50 | 0},${120 + Math.random() * 100 | 0},${0.06 + Math.random() * 0.12})`;
+      g.beginPath(); g.arc(Math.random() * s, Math.random() * s, 2 + Math.random() * 9, 0, 6.2832); g.fill();
+    }
+    g.shadowColor = '#7ff5ff'; g.shadowBlur = 8;
+    g.strokeStyle = '#8ff8ff'; g.lineWidth = 4;
+    g.strokeRect(0, 0, s, s);
+    g.lineWidth = 2.5; g.strokeStyle = '#c28bff';
+    g.beginPath();
+    g.moveTo(s / 2, 0); g.lineTo(s, s / 2); g.lineTo(s / 2, s); g.lineTo(0, s / 2); g.closePath();   // diamond inlay
+    g.stroke();
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.arc(s / 2, s / 2, 4, 0, 6.2832); g.fill();
+  }, { repeat: true });
+}
+
+/** Soft lavender cloud-sea texture for the ground beside the bridge. */
+export function makeCloudTexture(size = 256) {
+  return canvasTexture(size, size, (g, s) => {
+    g.fillStyle = '#6d5cb0'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 260; i++) {
+      const r = 10 + Math.random() * 38;
+      const grad = g.createRadialGradient(0, 0, 0, 0, 0, r);
+      grad.addColorStop(0, `rgba(255,${200 + Math.random() * 55 | 0},255,${0.1 + Math.random() * 0.14})`);
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.save(); g.translate(Math.random() * s, Math.random() * s); g.fillStyle = grad;
+      g.beginPath(); g.arc(0, 0, r, 0, 6.2832); g.fill(); g.restore();
+    }
+  }, { repeat: true });
+}
+
 /** Soft vertical shaft of light, used for god rays. */
 export function makeRayTexture() {
   return canvasTexture(64, 256, (g, w, h) => {
@@ -149,14 +184,22 @@ const C = (h) => new THREE.Color(h);
 
 /** Look of the jungle at the four stages of the day cycle. */
 export const PHASES = [
-  { name: 'day',   top: C(0x3a8fb0), mid: C(0x8fcfb8), hor: C(0xf3e2b0), glow: C(0xfff2c0), fog: C(0xc4dbb0), hemiSky: C(0xdff3d0), hemiGround: C(0x2a3a22), sun: C(0xfff0c0), sunI: 2.3, hemiI: 0.9,  stars: 0, glowI: 0.5 },
-  { name: 'dusk',  top: C(0x3b2f6b), mid: C(0xc4607a), hor: C(0xffa95e), glow: C(0xff9a50), fog: C(0xd69a78), hemiSky: C(0xffd2b0), hemiGround: C(0x2a2230), sun: C(0xffa860), sunI: 1.8, hemiI: 0.65, stars: 0.15, glowI: 0.9 },
-  { name: 'night', top: C(0x050b24), mid: C(0x10285a), hor: C(0x2a5a7a), glow: C(0xbcd0ff), fog: C(0x1b3b52), hemiSky: C(0x6f8fd0), hemiGround: C(0x101a20), sun: C(0x8fb4ff), sunI: 0.8, hemiI: 0.55, stars: 1, glowI: 0.6 },
-  { name: 'dawn',  top: C(0x4a4a9a), mid: C(0xe08a9a), hor: C(0xffd08a), glow: C(0xffb090), fog: C(0xe0b8a0), hemiSky: C(0xffe0cc), hemiGround: C(0x2a2a30), sun: C(0xffc890), sunI: 1.6, hemiI: 0.65, stars: 0.2, glowI: 0.8 },
+  { name: 'day',   top: C(0x3a8fb0), mid: C(0x8fcfb8), hor: C(0xf3e2b0), glow: C(0xfff2c0), fog: C(0xc4dbb0), hemiSky: C(0xdff3d0), hemiGround: C(0x2a3a22), sun: C(0xfff0c0), sunI: 2.3, hemiI: 0.9,  stars: 0, glowI: 0.5, aurora: 0 },
+  { name: 'dusk',  top: C(0x3b2f6b), mid: C(0xc4607a), hor: C(0xffa95e), glow: C(0xff9a50), fog: C(0xd69a78), hemiSky: C(0xffd2b0), hemiGround: C(0x2a2230), sun: C(0xffa860), sunI: 1.8, hemiI: 0.65, stars: 0.15, glowI: 0.9, aurora: 0 },
+  { name: 'night', top: C(0x050b24), mid: C(0x10285a), hor: C(0x2a5a7a), glow: C(0xbcd0ff), fog: C(0x1b3b52), hemiSky: C(0x6f8fd0), hemiGround: C(0x101a20), sun: C(0x8fb4ff), sunI: 0.8, hemiI: 0.55, stars: 1, glowI: 0.6, aurora: 0 },
+  { name: 'dawn',  top: C(0x4a4a9a), mid: C(0xe08a9a), hor: C(0xffd08a), glow: C(0xffb090), fog: C(0xe0b8a0), hemiSky: C(0xffe0cc), hemiGround: C(0x2a2a30), sun: C(0xffc890), sunI: 1.6, hemiI: 0.65, stars: 0.2, glowI: 0.8, aurora: 0 },
+];
+
+/** The fantasy world (Aurora Realm): same cycle, a completely different palette. */
+export const PHASES_AURORA = [
+  { name: 'twilight', top: C(0x120a3a), mid: C(0x5a2a9a), hor: C(0xf79ad8), glow: C(0xffc4f0), fog: C(0xb070c0), hemiSky: C(0xc8b0ff), hemiGround: C(0x241448), sun: C(0xd0b0ff), sunI: 1.6, hemiI: 0.85, stars: 0.7, glowI: 0.8, aurora: 1 },
+  { name: 'emerald',  top: C(0x063a4a), mid: C(0x1aa89a), hor: C(0xbff7d8), glow: C(0xc8ffe8), fog: C(0x70c0b0), hemiSky: C(0xb0ffe8), hemiGround: C(0x0a2a30), sun: C(0xb0fff0), sunI: 1.7, hemiI: 0.85, stars: 0.35, glowI: 0.7, aurora: 1 },
+  { name: 'deep',     top: C(0x04051c), mid: C(0x1c1a6a), hor: C(0x5a3aa8), glow: C(0xa0c8ff), fog: C(0x2a2a80), hemiSky: C(0x7a8ae0), hemiGround: C(0x120a30), sun: C(0x9ab8ff), sunI: 1.0, hemiI: 0.6, stars: 1, glowI: 0.6, aurora: 1 },
+  { name: 'rose',     top: C(0x3a2a7a), mid: C(0xd070b0), hor: C(0xffd09a), glow: C(0xffe0b0), fog: C(0xd8a0b8), hemiSky: C(0xffd8e8), hemiGround: C(0x302048), sun: C(0xffc8a0), sunI: 1.8, hemiI: 0.8, stars: 0.4, glowI: 0.9, aurora: 1 },
 ];
 
 const COLOR_KEYS = ['top', 'mid', 'hor', 'glow', 'fog', 'hemiSky', 'hemiGround', 'sun'];
-const NUM_KEYS = ['sunI', 'hemiI', 'stars', 'glowI'];
+const NUM_KEYS = ['sunI', 'hemiI', 'stars', 'glowI', 'aurora'];
 
 export function createPhaseState() {
   const s = {};
@@ -166,14 +209,14 @@ export function createPhaseState() {
 }
 
 /** t in [0,1): position in the day cycle. Each stage holds for a while, then eases into the next. */
-export function samplePhase(t, out) {
-  const n = PHASES.length;
+export function samplePhase(t, out, table = PHASES) {
+  const n = table.length;
   const x = (((t % 1) + 1) % 1) * n;
   const i = Math.floor(x);
   const f = x - i;
   const g = Math.min(1, Math.max(0, (f - 0.35) / 0.65));
   const e = g * g * (3 - 2 * g);
-  const a = PHASES[i % n], b = PHASES[(i + 1) % n];
+  const a = table[i % n], b = table[(i + 1) % n];
   COLOR_KEYS.forEach((k) => out[k].lerpColors(a[k], b[k], e));
   NUM_KEYS.forEach((k) => { out[k] = a[k] + (b[k] - a[k]) * e; });
   return out;
@@ -189,6 +232,7 @@ const SKY_VERT = /* glsl */`
 const SKY_FRAG = /* glsl */`
   uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHor; uniform vec3 uGlow;
   uniform vec3 uSunDir; uniform float uStars; uniform float uGlowI;
+  uniform float uTime; uniform float uAurora;
   varying vec3 vDir;
   float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   void main() {
@@ -200,6 +244,20 @@ const SKY_FRAG = /* glsl */`
     col += uGlow * (pow(s, 700.0) * 2.0 + pow(s, 14.0) * 0.4 * uGlowI + pow(s, 3.0) * 0.12 * uGlowI);
     float star = step(0.9968, hash(floor(d * 230.0))) * uStars * smoothstep(0.08, 0.45, h);
     col += vec3(star);
+    if (uAurora > 0.001) {
+      // twin moons
+      float d1 = dot(d, normalize(vec3(0.55, 0.32, -1.0)));
+      float d2 = dot(d, normalize(vec3(-0.7, 0.5, -0.8)));
+      col += vec3(0.5, 0.4, 0.9) * pow(max(d1, 0.0), 40.0) * 0.25 * uAurora;
+      col = mix(col, vec3(0.92, 0.88, 1.0), smoothstep(0.9975, 0.9982, d1) * uAurora);
+      col = mix(col, vec3(1.0, 0.72, 0.92), smoothstep(0.9988, 0.9993, d2) * uAurora);
+      // drifting aurora ribbons
+      float w = d.x * 5.0 + sin(d.z * 3.0 + uTime * 0.25) * 1.4 + uTime * 0.18;
+      float band = pow(0.5 + 0.5 * sin(w), 3.0);
+      float env = smoothstep(0.12, 0.38, h) * (1.0 - smoothstep(0.55, 0.95, h));
+      vec3 aur = mix(vec3(0.15, 1.0, 0.65), vec3(0.75, 0.3, 1.0), clamp(h * 1.8, 0.0, 1.0));
+      col += aur * band * env * uAurora * 0.6;
+    }
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }`;
@@ -209,7 +267,7 @@ export function createSky(radius = 200) {
     uTop: { value: new THREE.Color() }, uMid: { value: new THREE.Color() },
     uHor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
     uSunDir: { value: new THREE.Vector3(-0.35, 0.2, -1).normalize() },
-    uStars: { value: 0 }, uGlowI: { value: 0.5 },
+    uStars: { value: 0 }, uGlowI: { value: 0.5 }, uTime: { value: 0 }, uAurora: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG,
@@ -224,8 +282,9 @@ export function createSky(radius = 200) {
     apply(p) {
       uniforms.uTop.value.copy(p.top); uniforms.uMid.value.copy(p.mid);
       uniforms.uHor.value.copy(p.hor); uniforms.uGlow.value.copy(p.glow);
-      uniforms.uStars.value = p.stars; uniforms.uGlowI.value = p.glowI;
+      uniforms.uStars.value = p.stars; uniforms.uGlowI.value = p.glowI; uniforms.uAurora.value = p.aurora;
     },
+    update(t) { uniforms.uTime.value = t; },
     dispose() { geometry.dispose(); material.dispose(); },
   };
 }

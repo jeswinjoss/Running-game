@@ -68,3 +68,10 @@ export const MUSIC = {
   file: null,
   volume: 0.55,
 };
+
+/** Worlds: reaching `score` carries you through a portal into the next one. */
+export const WORLDS = [
+  { id: 'jungle', name: 'Lost Jungle', score: 0 },
+  { id: 'aurora', name: 'Aurora Realm', score: 10000 },
+];
+export const PORTAL_TIME = 0.5;   // seconds of flash before the world swaps

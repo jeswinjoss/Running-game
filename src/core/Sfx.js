@@ -90,6 +90,11 @@ export class Sfx {
     this._tone({ f: 180, f2: 40, t: 0.5, type: 'sawtooth', vol: 0.35 });
     this.vibrate(120);
   }
+  portal() {
+    this._tone({ f: 180, f2: 1400, t: 0.7, type: 'sawtooth', vol: 0.16 });
+    [523, 659, 784, 1047, 1319].forEach((f, i) => this._tone({ f, t: 0.55, type: 'sine', vol: 0.2, delay: 0.35 + i * 0.07 }));
+    this.vibrate([30, 40, 70]);
+  }
   goal() {
     [784, 988, 1175, 1568].forEach((f, i) => this._tone({ f, t: 0.22, type: 'triangle', vol: 0.22, delay: i * 0.09 }));
   }

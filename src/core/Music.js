@@ -17,6 +17,14 @@ const CHORDS = [
   [48, 52, 55, 60],   // C
 ];
 const BASS = [38, 34, 41, 36];
+// Aurora Realm: brighter, dreamier loop  Fmaj - G - Em - Am
+const CHORDS_AURORA = [
+  [53, 57, 60, 65],
+  [55, 59, 62, 67],
+  [52, 55, 59, 64],
+  [57, 60, 64, 69],
+];
+const BASS_AURORA = [41, 43, 40, 45];
 const ARP = [0, 1, 2, 3, 2, 1, 2, 1, 0, 2, 3, 2, 1, 2, 3, 1];
 const BASS_STEPS = new Set([0, 3, 6, 8, 11, 14]);
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -26,6 +34,7 @@ export class Music {
     this.sfx = sfx;
     this.enabled = true;
     this.mode = 'lobby';        // lobby | run
+    this.world = 0;             // 0 jungle score, 1 Aurora Realm score
     this.runMix = 0;            // 0..1, smoothed
     this.intensity = 0;         // 0..1 from game speed
     this.ducked = false;
@@ -36,7 +45,7 @@ export class Music {
     this.audio = null;          // used only when MUSIC.file is set
   }
 
-  get bpm() { return 82 + this.runMix * 34 + this.intensity * 14; }
+  get bpm() { return 82 + this.runMix * 34 + this.intensity * 14 + this.world * 8; }
 
   _target() { return this.enabled ? MUSIC.volume * (this.ducked ? 0.5 : 1) : 0; }
 
@@ -96,6 +105,7 @@ export class Music {
   /* ----------------------------- controls ----------------------------- */
 
   setMode(mode) { this.mode = mode; }
+  setWorld(w) { this.world = w; if (this.padFilter) this.padFilter.frequency.setTargetAtTime(w ? 1900 : 1100, this.sfx.ctx.currentTime, 0.4); }
   setIntensity(v) { this.intensity = v < 0 ? 0 : v > 1 ? 1 : v; }
 
   setEnabled(on) {
@@ -138,7 +148,8 @@ export class Music {
   _schedule(step, t) {
     const s = step % 16;
     const bar = Math.floor(step / 16) % 4;
-    const chord = CHORDS[bar];
+    const chord = (this.world ? CHORDS_AURORA : CHORDS)[bar];
+    const bassNote = (this.world ? BASS_AURORA : BASS)[bar];
     const mix = this.runMix, it = this.intensity;
     const spb = 60 / this.bpm;
 
@@ -157,12 +168,15 @@ export class Music {
     // bass: slow in the lobby, syncopated when running
     if (mix > 0.15) {
       if (BASS_STEPS.has(s)) {
-        this._osc('triangle', mtof(BASS[bar]), t, 0.22, 0.17 * mix, this.bus);
-        this._osc('sine', mtof(BASS[bar]), t, 0.22, 0.12 * mix, this.bus);
+        this._osc('triangle', mtof(bassNote), t, 0.22, 0.17 * mix, this.bus);
+        this._osc('sine', mtof(bassNote), t, 0.22, 0.12 * mix, this.bus);
       }
     } else if (s === 0 || s === 8) {
-      this._osc('sine', mtof(BASS[bar]), t, spb * 1.8, 0.1, this.bus, 0.08);
+      this._osc('sine', mtof(bassNote), t, spb * 1.8, 0.1, this.bus, 0.08);
     }
+
+    // Aurora Realm: a shimmering bell on top of the arpeggio
+    if (this.world && s % 8 === 0) this._osc('sine', mtof(chord[(s / 8 + bar) % 3] + 24), t, 1.4, 0.03, this.arpBus, 0.01);
 
     if (mix > 0.25) {
       if (s % 4 === 0) this._kick(t, 0.3 * mix);
