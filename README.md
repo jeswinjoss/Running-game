@@ -1,4 +1,4 @@
-# Temple Runner v4.2.0
+# Temple Runner v4.3.0
 
 Endless jungle-temple runner built with three.js + Vite.
 
@@ -9,6 +9,7 @@ npm run build    # production build in dist/
 ```
 
 ## Where things live
+- `about.html` – the standalone About page the menu links to (plain HTML + CSS, no JS dependencies). It is a second Vite entry in `vite.config.js`; update its version number and update history when you add a release.
 - `src/core/changelog.js` – the **What's new** data. Add a release at the top of the array; the gear badge, menu "NEW" tag and lobby toast light up for returning players automatically.
 - `src/core/LobbyScene.js` – lobby scene and the animated avatar.
 - `src/entities/Character.js` – procedural runner model + animation poses.

@@ -4,14 +4,26 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0f1d14" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Temple Runner</title>
+  <meta name="description" content="Temple Runner: an endless jungle-temple runner. Dodge, slide and leap through the ruins, chain coins and cross a portal into the Aurora Realm. Free, in your browser." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Temple Runner" />
+  <meta property="og:description" content="An endless jungle-temple runner that runs in your browser. How far can you run?" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <!-- fonts load without blocking first paint (the game falls back to system fonts until they arrive) -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Nunito+Sans:wght@400;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Nunito+Sans:wght@400;600;700;800&display=swap"></noscript>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
-  <canvas id="game"></canvas>
+  <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:#e8d9b0;background:#0f1d14;font-family:sans-serif">Temple Runner needs JavaScript to run.</p></noscript>
+  <canvas id="game" aria-label="Temple Runner game"></canvas>
   <div id="speedFx" aria-hidden="true"></div>
   <div id="portalFlash" aria-hidden="true"></div>
 
@@ -83,7 +95,7 @@
           <button class="menu-row" data-view="leaderboard"><svg viewBox="0 0 24 24"><path d="M7 21V10M12 21V3M17 21v-7"/></svg><span>Leaderboard</span><i></i></button>
           <button class="menu-row" data-view="goals"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Daily goals</span><em id="goalsCount"></em><i></i></button>
           <button class="menu-row" data-view="news"><svg viewBox="0 0 24 24"><path d="M4 4h16v14l-4 2H4z"/><path d="M8 9h8M8 13h5"/></svg><span>What's new</span><em class="dot hidden" id="newsDot">NEW</em><i></i></button>
-          <button class="menu-row" data-view="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 11h1.5v6H11"/></svg><span>About</span><i></i></button>
+          <a class="menu-row" id="aboutLink" href="about.html"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 11h1.5v6H11"/></svg><span>About</span><i></i></a>
           <button class="menu-row" data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Settings</span><i></i></button>
           <p class="version" id="versionLabel"></p>
         </nav>
@@ -106,19 +118,6 @@
 
         <div class="dview" id="view-news">
           <div id="newsTimeline" class="timeline"></div>
-        </div>
-
-        <div class="dview" id="view-about">
-          <div class="glass-card about-card">
-            <div class="about-avatar">JJ</div>
-            <div class="about-body">
-              <h3>Jeswin Jose</h3>
-              <p class="about-role">Full-stack developer</p>
-              <p>Builds SaaS platforms that people actually want to keep open &mdash; from the database up to the pixels you're tapping right now. This temple is one of the smaller side-quests.</p>
-              <a class="about-link" href="https://www.jeswinjose.online" target="_blank" rel="noopener">See more of the work
-                <svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
-            </div>
-          </div>
         </div>
 
         <div class="dview" id="view-settings">
