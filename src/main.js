@@ -240,6 +240,7 @@ $('resetBtn').addEventListener('click', () => {
 });
 
 /* ---------------- HUD ---------------- */
+const flashEl = $('portalFlash'), bannerEl = $('worldBanner');
 const scoreEl = $('score'), coinsEl = $('coins'), distanceEl = $('distance'), comboEl = $('combo'), fxRow = $('fxRow'), toastEl = $('toast'), speedFx = $('speedFx');
 let comboShown = 1;
 
@@ -292,13 +293,27 @@ game.onEvent = (type, data) => {
   else if (type === 'shield-break') toast('Shield broken!');
   else if (type === 'combo-up') toast(`Combo x${data}`);
   else if (type === 'crash') music.setMode('lobby');   // the beat drops out as you crash
+  else if (type === 'portal-start') flashEl.classList.add('on');
+  else if (type === 'portal-end') flashEl.classList.remove('on');
+  else if (type === 'world') {
+    music.setWorld(data.index);
+    $('worldName').textContent = data.name;
+    bannerEl.classList.remove('show'); void bannerEl.offsetWidth; bannerEl.classList.add('show');
+  }
 };
+
+function resetWorldUi() {
+  flashEl.classList.remove('on');
+  bannerEl.classList.remove('show');
+  music.setWorld(0);
+}
 
 /* ---------------- flow ---------------- */
 function showLobby() {
   game.quitToMenu();
   goals.refresh();
   music.setMode('lobby'); music.setDuck(false); music.setIntensity(0);
+  resetWorldUi();
   starting = false;
   screens.pause.classList.add('hidden');
   screens.gameover.classList.add('hidden');
@@ -312,6 +327,7 @@ function showLobby() {
 /** Start a run immediately (Restart / Run again). Makes sure every overlay is dismissed. */
 function startRun() {
   music.setMode('run'); music.setDuck(false);
+  resetWorldUi();
   screens.pause.classList.add('hidden');
   screens.gameover.classList.add('hidden');
   lobby.classList.add('hidden');
@@ -332,7 +348,7 @@ function play() {
 }
 
 $('playBtn').addEventListener('click', play);
-$('pauseBtn').addEventListener('click', () => game.togglePause());
+$('pauseBtn').addEventListener('click', (e) => { game.togglePause(); e.currentTarget.blur(); });
 $('resumeBtn').addEventListener('click', () => game.togglePause());
 $('restartFromPauseBtn').addEventListener('click', startRun);
 $('restartBtn').addEventListener('click', startRun);
@@ -363,6 +379,9 @@ function finishRun(g) {
   $('finalDistance').textContent = `${s.distance}m`;
   $('finalCoins').textContent = s.coins;
   $('finalNear').textContent = s.near;
+  const fw = $('finalWorld');
+  fw.classList.toggle('hidden', !s.world);
+  fw.textContent = s.world ? 'Reached the Aurora Realm' : '';
   $('recordBadge').classList.toggle('hidden', !(result.isBest && s.score > 0));
   $('bestHint').textContent = result.rank > 0 ? `Leaderboard rank #${result.rank} \u00b7 Best: ${fmt(leaderboard.best())}` : `Best so far: ${fmt(leaderboard.best())}`;
   const list = $('goalsDone');

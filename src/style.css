@@ -31,6 +31,23 @@ button { font-family: inherit; }
   background: radial-gradient(ellipse at center, transparent 55%, rgba(255,240,200,.18) 100%);
 }
 
+/* portal flash + new-world banner */
+#portalFlash {
+  position: fixed; inset: 0; z-index: 8; pointer-events: none; opacity: 0; transition: opacity .9s ease-out;
+  background: radial-gradient(circle at center, #fff 0%, #e6d4ff 35%, #8a5cff 80%, #3a1a8a 100%);
+}
+#portalFlash.on { opacity: 1; transition: opacity .35s ease-in; }
+.world-banner {
+  position: absolute; top: 24vh; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  pointer-events: none; text-align: center; opacity: 0; color: #fff; text-shadow: 0 0 22px rgba(160,120,255,.9), 0 3px 0 rgba(20,8,60,.8);
+}
+.world-banner small { font-size: .8rem; letter-spacing: .3em; text-transform: uppercase; opacity: .9; }
+.world-banner b { font-family: var(--font-display); font-size: clamp(2rem, 9vw, 4rem); font-weight: 800; background: linear-gradient(90deg, #7ff5ff, #ff9ae8, #c8a8ff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 14px rgba(180,140,255,.7)); }
+.world-banner span { font-size: .95rem; opacity: .85; }
+.world-banner.show { animation: banner 3.6s ease-out forwards; }
+@keyframes banner { 0% { opacity: 0; transform: scale(.85); } 12% { opacity: 1; transform: none; } 78% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
+.world-reached { margin: 0; padding: 3px 14px; font-weight: 800; font-size: .85rem; color: #1a0a40; background: linear-gradient(90deg, #7ff5ff, #ff9ae8); }
+
 /* ---------- HUD ---------- */
 #hud {
   position: fixed; top: env(safe-area-inset-top, 0px); left: 0; right: 0;
@@ -73,7 +90,7 @@ button { font-family: inherit; }
 /* ---------- generic screens ---------- */
 .screen { position: fixed; inset: 0; z-index: 10; color: var(--sandstone); transition: opacity .35s ease, visibility .35s ease; }
 .screen.hidden { display: flex !important; opacity: 0; visibility: hidden; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .screen, .combo, .toast.show { transition: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .screen, .combo, .toast.show, .world-banner.show, #portalFlash { transition: none; animation: none; } }
 
 #pause, #gameover {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center;
