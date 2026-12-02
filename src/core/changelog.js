@@ -8,6 +8,20 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.6.0',
+    date: '2026-12-02',
+    title: 'Gem rings, a livelier runner & instant Play',
+    items: [
+      { tag: 'new', text: 'Every power-up gem now has its own ring animation when you grab it, and none of them block the view or pause the run. Shield: a shockwave on the ground and a ring sweeping up your body. Magnet: dashed field rings that collapse into you. 2x Score: gold rings that climb your body. Ancient relics: a wide golden shockwave and a short beam of light.' },
+      { tag: 'better', text: 'The Shield is no longer just a bubble: it is a hex-patterned energy shell with a glowing rim, a band of light sliding up it and three gyroscope rings turning around you. It flares when you pick it up and bursts when it saves you.' },
+      { tag: 'new', text: 'Magnet and 2x Score show on the runner while they last (red field rings, a gold halo with orbiting stars) and blink in the last moments before they run out.' },
+      { tag: 'fixed', text: 'The short freeze after pressing Play is gone. The game now prepares the run scene in the background while you are in the lobby; if you press Play before it is ready you see a "Loading game..." screen instead of a stall.' },
+      { tag: 'better', text: 'A much more detailed runner, in the lobby and in the run: baked shading and a coloured rim light give the shapes depth, plus knee pads, boot soles and heels, collars, belt pouches, hair, cheeks and bigger eyes that blink. Each runner has new gear (hat feather, bow, map tube, gold bracers, glowing cape sigil) that you see best from behind.' },
+      { tag: 'new', text: 'Faces react: brows lift and the mouth opens when you jump or cheer, and the eyes close when you crash. A soft contact shadow keeps the runner grounded, even in Battery saver.' },
+      { tag: 'better', text: 'A lighter lobby: the runner\'s parts are merged per joint and material, so the new, roughly twice as detailed runner costs about the same number of draw calls as the old one (and slightly fewer in the shadow pass). Phones also use a smaller lobby shadow map and fewer mist layers, and the lobby drops to a lite mode together with the runner in Battery saver.' },
+    ],
+  },
+  {
     version: '4.5.0',
     date: '2026-12-02',
     title: 'The Ancient Kingdom & brighter nights',

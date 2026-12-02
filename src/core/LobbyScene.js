@@ -46,6 +46,7 @@ export class LobbyScene {
     this.nextWave = 3.5;
     this.ringPulse = 0;
     this.layout = { camX: -1.3, camY: 2.2, camZ: 9.2, lookY: 1.85, fov: 32, shift: 1 };
+    this.isMobile = matchMedia('(pointer: coarse)').matches;
 
     this.phase = samplePhase(0.27, createPhaseState()); // held "dusk" look
     this._buildAtmosphere();
@@ -94,11 +95,12 @@ export class LobbyScene {
     key.position.set(-6, 6.5, 8);
     key.target.position.set(0, 1.5, 0);
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.mapSize.set(this.isMobile ? 512 : 1024, this.isMobile ? 512 : 1024);   // one avatar on one dais: 512 is plenty on a phone
     const c = key.shadow.camera;
     c.left = -4; c.right = 4; c.top = 5; c.bottom = -3; c.near = 1; c.far = 25;
     key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03;
     this.scene.add(key, key.target);
+    this.keyLight = key;
 
     const rim = new THREE.DirectionalLight(0x7fb0ff, 2.4);   // cool backlight: separates the avatar from the scene
     rim.position.set(6, 5, -9);
@@ -295,7 +297,7 @@ export class LobbyScene {
     this.mist = [];
     const geo = own(new THREE.PlaneGeometry(1, 1));
     const color = this.phase.hor.clone().lerp(this.phase.mid, 0.3);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < (this.isMobile ? 4 : 6); i++) {   // big translucent planes are pure overdraw: fewer on phones
       const mat = own(new THREE.MeshBasicMaterial({ map: this.glowTex, color, transparent: true, opacity: 0.16, depthWrite: false, fog: false }));
       const m = new THREE.Mesh(geo, mat);
       m.scale.set(26 + Math.random() * 12, 4.5 + Math.random() * 2, 1);
@@ -364,6 +366,16 @@ export class LobbyScene {
     this.particles.burst(0, 1.2, 0, accent, 28, 4.5, 1.1, -2.5, 0.8);
     this.particles.burst(0, 0.7, 0, 0x7ff5d8, 18, 3.2, 0.9, -1, 0.3);
     this.ringPulse = 1;
+  }
+
+  /** Cheaper lobby for slow devices (Battery saver, or Auto graphics had to cut the resolution). */
+  setLite(on) {
+    if (on === this._lite) return;
+    this._lite = on;
+    this.avatar.setOutlines(!on);
+    this.keyLight.castShadow = !on;
+    this.rays.group.visible = !on;
+    this.motes.points.visible = !on;
   }
 
   /** Called when the selected runner changes. */

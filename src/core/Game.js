@@ -145,6 +145,38 @@ export class Game {
 
   showFps(on) { if (this.fpsEl) this.fpsEl.hidden = !on; }
 
+  /**
+   * Get the run scene ready BEFORE the first run. Until now the first Play froze for ~1.5 s because the run scene had never
+   * been drawn: every shader (all three worlds, obstacles, power-ups, the new gem effects) compiled and every texture and
+   * buffer uploaded on the first frame of the run.
+   *   1. every object is made visible for a moment (pooled / hidden ones included) and the shaders are compiled in parallel
+   *      (compileAsync) without blocking the page;
+   *   2. one real frame is drawn at the start of the next lobby frame (see _loop) and immediately overdrawn by the lobby,
+   *      so it is never shown, but the textures, geometry and shadow maps are on the GPU.
+   * Resolves once the run scene is ready. Safe to call more than once.
+   */
+  warmUp() {
+    if (this._warm) return this._warm;
+    const { scene, camera, renderer } = this;
+    const touched = [];
+    scene.traverse((o) => { touched.push(o, o.visible, o.frustumCulled); o.visible = true; o.frustumCulled = false; });
+    const restore = () => { for (let i = 0; i < touched.length; i += 3) { touched[i].visible = touched[i + 1]; touched[i].frustumCulled = touched[i + 2]; } };
+    this._warm = (async () => {
+      try {
+        if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
+        else renderer.compile(scene, camera);
+        await new Promise((resolve) => { this._warmFrame = resolve; });      // resolved by _loop after it drew the warm-up frame
+      } catch (err) {
+        console.warn('Warm-up skipped', err);
+      } finally {
+        this._warmFrame = null;
+        restore();
+        this.isWarm = true;
+      }
+    })();
+    return this._warm;
+  }
+
   /** Begin a fresh run (also used by Restart / Run again, from any state). */
   start() {
     this._reset();
@@ -251,6 +283,7 @@ export class Game {
       this.sfx.coin(7);
     } else this.fx.double = POWERUP.duration;
     this.stats.powerups++;
+    this.player.fx.pickup(kind);       // the gem's own ring animation (non-blocking: gameplay never pauses)
     this.particles.burst(x, y, z, def.color, 26, 5, 0.8, -1, 0.5);
     this.cameraRig.kick(3);
     this.sfx.powerup();
@@ -330,6 +363,7 @@ export class Game {
     this.fx.shield = false;
     this.fx.invuln = 1.4;
     this.player.setShield(false);
+    this.player.fx.shieldBreak();
     this.player.flicker = 1.4;
     this.stats.shieldSaves++;
     this.spawner.obstacles.destroy(obstacle);
@@ -347,6 +381,7 @@ export class Game {
     this.state = 'dying';
     this.deathTimer = 0;
     this.player.die();
+    this.player.fx.reset();
     this.chain = 0; this.mult = 1;
     const p = this.player.position;
     this.particles.burst(p.x, 1.2, 0, 0xff6a3a, 36, 6, 0.8, -5, 0.6);
@@ -372,7 +407,9 @@ export class Game {
     this.renderer.setPixelRatio(this.maxPR * this.resScale);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     // when the device is struggling (battery saver, or auto-quality had to cut the resolution) also drop the runner's outline pass
-    this.player.setLite(this.quality === 'low' || this.resScale < 0.8);
+    const lite = this.quality === 'low' || this.resScale < 0.8;
+    this.player.setLite(lite);
+    this.lobby.setLite(lite);
   }
 
   _onVisibility() {
@@ -409,6 +446,14 @@ export class Game {
     this._perf(raw);
 
     if (this.state === 'ready') {
+      if (this._warmFrame) {
+        // the run scene is drawn once, then the lobby is drawn over it in the same frame: the warm-up frame is never presented
+        const done = this._warmFrame;
+        this._warmFrame = null;
+        try { this.renderer.render(this.scene, this.camera); } catch (err) { console.warn(err); }
+        this.renderer.render(this.lobby.scene, this.lobby.camera);
+        done();
+      }
       this._lobbyFrame(raw);
       return;
     }
@@ -467,6 +512,7 @@ export class Game {
       if (fx.magnet > 0) fx.magnet = Math.max(0, fx.magnet - dt);
       if (fx.double > 0) fx.double = Math.max(0, fx.double - dt);
       if (fx.invuln > 0) fx.invuln = Math.max(0, fx.invuln - dt);
+      this.player.fx.sync(fx);
       if (this.comboTimer > 0) {
         this.comboTimer -= dt;
         if (this.comboTimer <= 0 && this.chain > 0) {
