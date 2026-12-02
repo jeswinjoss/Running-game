@@ -384,13 +384,33 @@ function startRun() {
   game.start();
 }
 
+/* ---------------- loading screen ----------------
+ * The run scene (all worlds, power-up effects, shaders, textures) is prepared in the background right after the lobby is
+ * up (game.warmUp). If Play is pressed before that has finished, a "Loading game..." screen covers the wait instead of the
+ * game freezing; once it is ready, Play starts instantly and the screen is never shown. */
+const loadingEl = $('loading');
+const LOADING_MIN_MS = 450;     // never flash the screen for a blink
+let loadingSince = 0;
+function showLoading() { loadingSince = performance.now(); loadingEl.classList.add('on'); }
+function hideLoading() { loadingEl.classList.remove('on'); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 /** From the lobby: the avatar sprints off and the camera pushes in, then the run begins. */
-function play() {
+async function play() {
   if (starting || game.state !== 'ready') return;
   starting = true;
   sfx.unlock(); sfx.click();
   closeDrawer();
   lobby.classList.add('hidden');
+  if (!game.isWarm) {
+    showLoading();
+    // wait for the run scene, but never get stuck on a device where the warm-up cannot finish
+    await Promise.race([game.warmUp(), sleep(8000)]);
+    const left = LOADING_MIN_MS - (performance.now() - loadingSince);
+    if (left > 0) await sleep(left);
+    hideLoading();
+    if (game.state !== 'ready') { starting = false; return; }
+  }
   game.lobby.playIntro(() => { starting = false; startRun(); });
 }
 
@@ -452,9 +472,13 @@ window.addEventListener('pageshow', (e) => {
 $('newsToast').classList.toggle('hidden', !hasUnseen());
 showLobby();
 game.run();
-// pre-build the Characters menu while the browser is idle (never during a run)
+// While the player is looking at the lobby: prepare the run scene first (so Play is instant), then pre-build the
+// Characters menu. Both wait for the browser to be idle and never run during a run.
 const whenIdle = window.requestIdleCallback ? (f) => window.requestIdleCallback(f, { timeout: 3000 }) : (f) => setTimeout(f, 1500);
-whenIdle(() => { if (game.state === 'ready') buildCharGrid(); });
+whenIdle(() => {
+  if (game.state !== 'ready') return;
+  game.warmUp().then(() => whenIdle(() => { if (game.state === 'ready') buildCharGrid(); }));
+});
 // Play was tapped while the game was still loading: honour it now
 if (playTappedEarly) $('playBtn').click();
 }
