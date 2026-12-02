@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Character } from './Character.js';
+import { PowerupFx } from './PowerupFx.js';
 import { LANE_WIDTH, PLAYER } from '../core/constants.js';
 
 /**
@@ -13,16 +14,21 @@ export class Player {
     this.character = new Character(skin);
     this.group.add(this.character.root);
 
-    // shield bubble (hidden until a Shield power-up is collected)
-    this._shieldGeo = new THREE.SphereGeometry(1.55, 22, 16);
-    this._shieldMat = new THREE.MeshBasicMaterial({
-      color: 0x66ccff, transparent: true, opacity: 0.22, depthWrite: false,
-      blending: THREE.AdditiveBlending, fog: false,
+    // power-up visuals (shield shell, magnet field, score halo, pickup rings): see PowerupFx.js
+    this.fx = new PowerupFx();
+    this.group.add(this.fx.group);
+
+    // soft contact shadow: keeps the runner grounded when real shadows are off (Battery saver) and adds depth when they are on
+    this._blobTex = makeBlobTexture();
+    this._blobMat = new THREE.MeshBasicMaterial({
+      map: this._blobTex, color: 0x000000, transparent: true, opacity: 0.4, depthWrite: false, fog: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
-    this.shieldMesh = new THREE.Mesh(this._shieldGeo, this._shieldMat);
-    this.shieldMesh.position.y = 1.3;
-    this.shieldMesh.visible = false;
-    this.group.add(this.shieldMesh);
+    this._blobGeo = new THREE.PlaneGeometry(1.9, 1.9);
+    this.blob = new THREE.Mesh(this._blobGeo, this._blobMat);
+    this.blob.rotation.x = -Math.PI / 2;
+    this.blob.renderOrder = 1;
+    this.group.add(this.blob);
 
     // optional hooks set by Game (sfx / particles)
     this.onJump = null;
@@ -58,7 +64,7 @@ export class Player {
     this.dead = false;
     this.flicker = 0;
     this._lateral = 0;
-    this.setShield(false);
+    this.fx.reset();
     this.character.root.visible = true;
     this.character.setMode('idle');
   }
@@ -75,7 +81,7 @@ export class Player {
     this.character.setMode('dead');
   }
 
-  setShield(on) { this.shieldMesh.visible = on; }
+  setShield(on) { this.fx.active.shield = on; }
 
   moveLeft() { if (this.dead) return; if (this.lane > -1) { this.lane--; this.targetX = this.lane * LANE_WIDTH; this.onLane?.(); } }
   moveRight() { if (this.dead) return; if (this.lane < 1) { this.lane++; this.targetX = this.lane * LANE_WIDTH; this.onLane?.(); } }
@@ -153,12 +159,13 @@ export class Player {
     c.speed = speedRatio; c.lateral = this._lateral; c.vy = this.vy;
     this.character.update(dt, c);
 
-    // shield pulse + invulnerability flicker
-    if (this.shieldMesh.visible) {
-      const s = 1 + Math.sin(this.time * 5) * 0.03;
-      this.shieldMesh.scale.setScalar(s);
-      this._shieldMat.opacity = 0.18 + Math.sin(this.time * 3) * 0.05;
-    }
+    // power-up rings follow the runner; the contact shadow stays on the ground and fades / shrinks as the runner leaves it
+    this.fx.update(dt);
+    const h = g.position.y;
+    this.blob.position.y = 0.035 - h;
+    this.blob.scale.setScalar(this.sliding ? 1.15 : 1 - Math.min(0.35, h * 0.12));
+    this._blobMat.opacity = this.dead ? 0.25 : 0.42 * Math.max(0, 1 - h / 3.2);
+    // invulnerability flicker
     if (this.flicker > 0) {
       this.flicker -= dt;
       this.character.root.visible = Math.floor(this.time * 18) % 2 === 0 || this.flicker <= 0;
@@ -169,7 +176,23 @@ export class Player {
 
   dispose() {
     this.character.dispose();
-    this._shieldGeo.dispose();
-    this._shieldMat.dispose();
+    this.fx.dispose();
+    this._blobGeo.dispose();
+    this._blobMat.dispose();
+    this._blobTex.dispose();
   }
+}
+
+function makeBlobTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,0.55)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
