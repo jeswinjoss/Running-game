@@ -1,4 +1,4 @@
-# Temple Runner v4.4.0
+# Temple Runner v4.6.0
 
 Endless jungle-temple runner built with three.js + Vite.
 
@@ -12,7 +12,8 @@ npm run build    # production build in dist/
 - `about.html` – the standalone About page the menu links to (plain HTML + CSS, no JS dependencies). It is a second Vite entry in `vite.config.js`; update its version number and update history when you add a release.
 - `src/core/changelog.js` – the **What's new** data. Add a release at the top of the array; the gear badge, menu "NEW" tag and lobby toast light up for returning players automatically.
 - `src/core/LobbyScene.js` – lobby scene and the animated avatar.
-- `src/entities/Character.js` – procedural runner model + animation poses.
+- `src/entities/Character.js` – procedural runner model + animation poses. Parts are queued with `_part()` and merged per pivot / material in `_flush()` (few draw calls); vertex shading and the rim light are baked / injected there.
+- `src/entities/PowerupFx.js` – the ring animations and auras for every power-up (pickup rings, shield shell, magnet field, 2x halo). Cosmetic only; `Game` calls `player.fx.pickup(kind)` and `player.fx.sync(fx)`.
 - `src/core/Game.js` – game loop, scoring, combo, power-ups, adaptive resolution.
 - `src/world/*` – instanced track, sky / day-night cycle, spawner.
 - `src/main.js` + `index.html` + `src/style.css` – HUD, gear drawer, screens.
@@ -47,6 +48,7 @@ open the game with `?score=9900` (every run then starts with that score). World 
 `vercel.json` enables `cleanUrls`, so `about.html` is served at `/about` and `/about.html` / `/index.html` redirect (301) to `/about` and `/`. Internal links, canonical tags and `sitemap.xml` all use the clean form.
 
 ## Performance notes
+- `Game.warmUp()` prepares the run scene while the lobby is shown (all objects made visible, `compileAsync`, one hidden frame). `main.js` calls it when the browser is idle; if Play is pressed first, the `#loading` ("Loading game...") screen covers the wait. Anything new added to the run scene is warmed automatically.
 - `src/main.js` builds the 3D game in `boot()`, started right after the first paint, so the static lobby shows immediately. A Play tap during loading is remembered and honoured.
 - The Characters menu portraits are rendered when the browser is idle (or when the menu is first opened), not at startup.
 - Lobby frame pacing (`Game._lobbyFrame`): normal devices render every frame; if a frame is very expensive (software rendering, very weak phones) it renders less often and, in Auto quality, lowers the resolution once.
