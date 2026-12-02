@@ -32,11 +32,11 @@ export class CoinPool {
     this.reset();
   }
 
-  /** 0: gold coins, 1: glowing star shards (Aurora Realm). */
+  /** 0: gold coins, 1: glowing star shards (Aurora Realm), 2: old royal gold (Ancient Kingdom). */
   setTheme(w) {
-    this._material.color.set(w ? 0x9ff0ff : 0xf6c542);
-    this._material.emissive.set(w ? 0x2a4aa8 : 0x7a4a00);
-    this._material.emissiveIntensity = w ? 0.9 : 0.55;
+    this._material.color.set(w === 2 ? 0xffc83a : w ? 0x9ff0ff : 0xf6c542);   // kingdom: richer old-gold treasure
+    this._material.emissive.set(w === 2 ? 0xa06a00 : w ? 0x2a4aa8 : 0x7a4a00);
+    this._material.emissiveIntensity = w === 2 ? 0.8 : w ? 0.9 : 0.55;
   }
 
   spawn(x, y, z) {

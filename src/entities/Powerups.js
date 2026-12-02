@@ -5,6 +5,7 @@ export const POWERUP_KINDS = {
   shield: { color: 0x4fc3ff, label: 'Shield' },
   magnet: { color: 0xff5a7a, label: 'Magnet' },
   double: { color: 0xffd24a, label: '2x Score' },
+  treasure: { color: 0xffb020, label: 'Ancient relic! +500' },   // Ancient Kingdom only (never in the random power-up roll)
 };
 
 /** Floating gems the player can grab. At most a few exist at once. */
