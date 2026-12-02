@@ -101,6 +101,12 @@ export class Sfx {
     this._tone({ f: 180, f2: 40, t: 0.5, type: 'sawtooth', vol: 0.35 });
     this.vibrate(120);
   }
+  // ---- Ancient Kingdom traps ----
+  rumble() { this._noise({ t: 0.5, vol: 0.2, freq: 140 }); this._tone({ f: 80, f2: 48, t: 0.5, type: 'sawtooth', vol: 0.12 }); }
+  fire() { this._noise({ t: 0.7, vol: 0.24, freq: 1000 }); this._tone({ f: 200, f2: 90, t: 0.5, type: 'sawtooth', vol: 0.12 }); }
+  spikes() { this._tone({ f: 1000, f2: 320, t: 0.1, type: 'square', vol: 0.14 }); this._noise({ t: 0.12, vol: 0.14, freq: 2400 }); }
+  splash() { this._noise({ t: 0.8, vol: 0.26, freq: 1500 }); this._tone({ f: 140, f2: 70, t: 0.45, type: 'sine', vol: 0.18 }); }
+
   portal() {
     this._tone({ f: 180, f2: 1400, t: 0.7, type: 'sawtooth', vol: 0.16 });
     [523, 659, 784, 1047, 1319].forEach((f, i) => this._tone({ f, t: 0.55, type: 'sine', vol: 0.2, delay: 0.35 + i * 0.07 }));

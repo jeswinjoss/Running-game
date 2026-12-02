@@ -142,6 +142,81 @@ export function makeCloudTexture(size = 256) {
   }, { repeat: true });
 }
 
+/** Worn sandstone flagstones with gold inlay and faded glyph circles: the royal road of the Ancient Kingdom. */
+export function makeAncientPathTexture(size = 512) {
+  return canvasTexture(size, size, (g, s) => {
+    g.fillStyle = '#a58b62'; g.fillRect(0, 0, s, s);
+    const h = s / 2;
+    for (let qx = 0; qx < 2; qx++) for (let qy = 0; qy < 2; qy++) {
+      const v = (Math.random() - 0.5) * 34;
+      g.fillStyle = `rgba(${v > 0 ? 255 : 40},${v > 0 ? 232 : 28},${v > 0 ? 190 : 12},${Math.abs(v) / 100})`;
+      g.fillRect(qx * h, qy * h, h, h);
+    }
+    for (let i = 0; i < 1400; i++) {
+      const v = 80 + Math.random() * 120;
+      g.fillStyle = `rgba(${v | 0},${(v - 14) | 0},${(v - 44) | 0},${0.05 + Math.random() * 0.14})`;
+      g.beginPath(); g.arc(Math.random() * s, Math.random() * s, 0.6 + Math.random() * (i < 260 ? 13 : 2.2), 0, 6.2832); g.fill();
+    }
+    // faded glyph circle on every slab
+    g.strokeStyle = 'rgba(255,205,90,0.55)'; g.lineWidth = s / 150;
+    for (let qx = 0; qx < 2; qx++) for (let qy = 0; qy < 2; qy++) {
+      const cx = qx * h + h / 2, cy = qy * h + h / 2;
+      g.beginPath(); g.arc(cx, cy, h * 0.27, 0, 6.2832); g.stroke();
+      g.beginPath();
+      for (let i = 0; i <= 6; i++) { const a = (i / 6) * 6.2832; const x = cx + Math.cos(a) * h * 0.18, y = cy + Math.sin(a) * h * 0.18; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+      g.stroke();
+    }
+    // dark joints with a thin gold highlight
+    const edge = (x0, y0, x1, y1) => {
+      g.strokeStyle = 'rgba(38,28,14,0.9)'; g.lineWidth = s / 60;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      g.strokeStyle = 'rgba(255,215,120,0.4)'; g.lineWidth = s / 170;
+      const vert = x0 === x1;
+      g.beginPath(); g.moveTo(x0 + (vert ? s / 80 : 0), y0 + (vert ? 0 : s / 80)); g.lineTo(x1 + (vert ? s / 80 : 0), y1 + (vert ? 0 : s / 80)); g.stroke();
+    };
+    edge(h, 0, h, s); edge(0, h, s, h); edge(0.5, 0, 0.5, s); edge(0, 0.5, s, 0.5);
+    g.strokeStyle = 'rgba(50,38,22,0.6)'; g.lineWidth = s / 220;
+    for (let i = 0; i < 8; i++) {
+      let x = Math.random() * s, y = Math.random() * s;
+      g.beginPath(); g.moveTo(x, y);
+      for (let k = 0; k < 6; k++) { x += (Math.random() - 0.5) * s / 7; y += (Math.random() - 0.5) * s / 7; g.lineTo(x, y); }
+      g.stroke();
+    }
+    // creeping roots and moss in the joints
+    for (let i = 0; i < 200; i++) {
+      const onV = Math.random() < 0.5;
+      const x = onV ? (Math.random() < 0.5 ? h : 0) + (Math.random() - 0.5) * 9 : Math.random() * s;
+      const y = onV ? Math.random() * s : (Math.random() < 0.5 ? h : 0) + (Math.random() - 0.5) * 9;
+      g.fillStyle = `rgba(${50 + Math.random() * 30 | 0},${80 + Math.random() * 50 | 0},36,${0.14 + Math.random() * 0.22})`;
+      g.beginPath(); g.arc(x, y, 1 + Math.random() * 4.5, 0, 6.2832); g.fill();
+    }
+  }, { repeat: true });
+}
+
+/** Dark forest floor: packed earth, fallen leaves in gold and rust, tiny roots. */
+export function makeForestFloorTexture(size = 256) {
+  return canvasTexture(size, size, (g, s) => {
+    g.fillStyle = '#3a2d1c'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 700; i++) {
+      g.fillStyle = `rgba(${40 + Math.random() * 40 | 0},${30 + Math.random() * 36 | 0},${14 + Math.random() * 18 | 0},${0.2 + Math.random() * 0.3})`;
+      g.beginPath(); g.arc(Math.random() * s, Math.random() * s, 2 + Math.random() * 8, 0, 6.2832); g.fill();
+    }
+    const leaf = ['#c8962a', '#a8571e', '#6f7a2a', '#d9b04a', '#8a3a1e'];
+    for (let i = 0; i < 520; i++) {
+      g.save(); g.translate(Math.random() * s, Math.random() * s); g.rotate(Math.random() * 6.28);
+      g.fillStyle = leaf[(Math.random() * leaf.length) | 0]; g.globalAlpha = 0.35 + Math.random() * 0.4;
+      g.beginPath(); g.ellipse(0, 0, 2 + Math.random() * 3.4, 1 + Math.random() * 1.8, 0, 0, 6.2832); g.fill(); g.restore();
+    }
+    g.globalAlpha = 1; g.strokeStyle = 'rgba(20,14,8,0.55)'; g.lineWidth = 1.6;
+    for (let i = 0; i < 22; i++) {
+      let x = Math.random() * s, y = Math.random() * s;
+      g.beginPath(); g.moveTo(x, y);
+      for (let k = 0; k < 5; k++) { x += (Math.random() - 0.5) * 22; y += (Math.random() - 0.5) * 22; g.lineTo(x, y); }
+      g.stroke();
+    }
+  }, { repeat: true });
+}
+
 /** Soft vertical shaft of light, used for god rays. */
 export function makeRayTexture() {
   return canvasTexture(64, 256, (g, w, h) => {
@@ -209,24 +284,36 @@ export function makeRuneTexture(size = 512) {
 
 const C = (h) => new THREE.Color(h);
 
-/** Look of the jungle at the four stages of the day cycle. */
+/**
+ * Look of the jungle at the four stages of the day cycle.
+ * `expo` is the camera exposure for that stage: the night stages are lifted (brighter moonlight, lighter fog,
+ * more ambient light and a higher exposure) so the track and obstacles stay easy to read after dark.
+ */
 export const PHASES = [
-  { name: 'day',   top: C(0x3a8fb0), mid: C(0x8fcfb8), hor: C(0xf3e2b0), glow: C(0xfff2c0), fog: C(0xc4dbb0), hemiSky: C(0xdff3d0), hemiGround: C(0x2a3a22), sun: C(0xfff0c0), sunI: 2.3, hemiI: 0.9,  stars: 0, glowI: 0.5, aurora: 0 },
-  { name: 'dusk',  top: C(0x3b2f6b), mid: C(0xc4607a), hor: C(0xffa95e), glow: C(0xff9a50), fog: C(0xd69a78), hemiSky: C(0xffd2b0), hemiGround: C(0x2a2230), sun: C(0xffa860), sunI: 1.8, hemiI: 0.65, stars: 0.15, glowI: 0.9, aurora: 0 },
-  { name: 'night', top: C(0x050b24), mid: C(0x10285a), hor: C(0x2a5a7a), glow: C(0xbcd0ff), fog: C(0x1b3b52), hemiSky: C(0x6f8fd0), hemiGround: C(0x101a20), sun: C(0x8fb4ff), sunI: 0.8, hemiI: 0.55, stars: 1, glowI: 0.6, aurora: 0 },
-  { name: 'dawn',  top: C(0x4a4a9a), mid: C(0xe08a9a), hor: C(0xffd08a), glow: C(0xffb090), fog: C(0xe0b8a0), hemiSky: C(0xffe0cc), hemiGround: C(0x2a2a30), sun: C(0xffc890), sunI: 1.6, hemiI: 0.65, stars: 0.2, glowI: 0.8, aurora: 0 },
+  { name: 'day',   top: C(0x3a8fb0), mid: C(0x8fcfb8), hor: C(0xf3e2b0), glow: C(0xfff2c0), fog: C(0xc4dbb0), hemiSky: C(0xdff3d0), hemiGround: C(0x2a3a22), sun: C(0xfff0c0), sunI: 2.3, hemiI: 0.9,  stars: 0, glowI: 0.5, aurora: 0, expo: 1.05 },
+  { name: 'dusk',  top: C(0x3b2f6b), mid: C(0xc4607a), hor: C(0xffa95e), glow: C(0xff9a50), fog: C(0xd69a78), hemiSky: C(0xffd2b0), hemiGround: C(0x2a2230), sun: C(0xffa860), sunI: 1.9, hemiI: 0.85, stars: 0.15, glowI: 0.9, aurora: 0, expo: 1.15 },
+  { name: 'night', top: C(0x0b1840), mid: C(0x1d3f80), hor: C(0x4a82a8), glow: C(0xcfdcff), fog: C(0x365f7e), hemiSky: C(0xa4bdf5), hemiGround: C(0x2c3c52), sun: C(0xa9c6ff), sunI: 2.0, hemiI: 1.3, stars: 1, glowI: 0.6, aurora: 0, expo: 1.55 },
+  { name: 'dawn',  top: C(0x4a4a9a), mid: C(0xe08a9a), hor: C(0xffd08a), glow: C(0xffb090), fog: C(0xe0b8a0), hemiSky: C(0xffe0cc), hemiGround: C(0x2a2a30), sun: C(0xffc890), sunI: 1.7, hemiI: 0.85, stars: 0.2, glowI: 0.8, aurora: 0, expo: 1.15 },
 ];
 
 /** The fantasy world (Aurora Realm): same cycle, a completely different palette. */
 export const PHASES_AURORA = [
-  { name: 'twilight', top: C(0x120a3a), mid: C(0x5a2a9a), hor: C(0xf79ad8), glow: C(0xffc4f0), fog: C(0xb070c0), hemiSky: C(0xc8b0ff), hemiGround: C(0x241448), sun: C(0xd0b0ff), sunI: 1.6, hemiI: 0.85, stars: 0.7, glowI: 0.8, aurora: 1 },
-  { name: 'emerald',  top: C(0x063a4a), mid: C(0x1aa89a), hor: C(0xbff7d8), glow: C(0xc8ffe8), fog: C(0x70c0b0), hemiSky: C(0xb0ffe8), hemiGround: C(0x0a2a30), sun: C(0xb0fff0), sunI: 1.7, hemiI: 0.85, stars: 0.35, glowI: 0.7, aurora: 1 },
-  { name: 'deep',     top: C(0x04051c), mid: C(0x1c1a6a), hor: C(0x5a3aa8), glow: C(0xa0c8ff), fog: C(0x2a2a80), hemiSky: C(0x7a8ae0), hemiGround: C(0x120a30), sun: C(0x9ab8ff), sunI: 1.0, hemiI: 0.6, stars: 1, glowI: 0.6, aurora: 1 },
-  { name: 'rose',     top: C(0x3a2a7a), mid: C(0xd070b0), hor: C(0xffd09a), glow: C(0xffe0b0), fog: C(0xd8a0b8), hemiSky: C(0xffd8e8), hemiGround: C(0x302048), sun: C(0xffc8a0), sunI: 1.8, hemiI: 0.8, stars: 0.4, glowI: 0.9, aurora: 1 },
+  { name: 'twilight', top: C(0x120a3a), mid: C(0x5a2a9a), hor: C(0xf79ad8), glow: C(0xffc4f0), fog: C(0xb070c0), hemiSky: C(0xc8b0ff), hemiGround: C(0x241448), sun: C(0xd0b0ff), sunI: 1.6, hemiI: 0.85, stars: 0.7, glowI: 0.8, aurora: 1, expo: 1.1 },
+  { name: 'emerald',  top: C(0x063a4a), mid: C(0x1aa89a), hor: C(0xbff7d8), glow: C(0xc8ffe8), fog: C(0x70c0b0), hemiSky: C(0xb0ffe8), hemiGround: C(0x0a2a30), sun: C(0xb0fff0), sunI: 1.7, hemiI: 0.85, stars: 0.35, glowI: 0.7, aurora: 1, expo: 1.05 },
+  { name: 'deep',     top: C(0x0a0c34), mid: C(0x2a2a8a), hor: C(0x6a4ab8), glow: C(0xa0c8ff), fog: C(0x3a3a98), hemiSky: C(0x94a2f0), hemiGround: C(0x24184a), sun: C(0xaec6ff), sunI: 1.6, hemiI: 1.05, stars: 1, glowI: 0.6, aurora: 1, expo: 1.4 },
+  { name: 'rose',     top: C(0x3a2a7a), mid: C(0xd070b0), hor: C(0xffd09a), glow: C(0xffe0b0), fog: C(0xd8a0b8), hemiSky: C(0xffd8e8), hemiGround: C(0x302048), sun: C(0xffc8a0), sunI: 1.8, hemiI: 0.8, stars: 0.4, glowI: 0.9, aurora: 1, expo: 1.1 },
+];
+
+/** Ancient Kingdom: golden light through old forest, ember dusk, a torch-lit night and a misty dawn. */
+export const PHASES_KINGDOM = [
+  { name: 'golden', top: C(0x2f7f9a), mid: C(0xc9c98a), hor: C(0xffd98a), glow: C(0xffe2a0), fog: C(0xd8c88a), hemiSky: C(0xfff0c8), hemiGround: C(0x3a3220), sun: C(0xffd890), sunI: 2.4, hemiI: 0.95, stars: 0, glowI: 0.8, aurora: 0, expo: 1.05 },
+  { name: 'ember',  top: C(0x3a2450), mid: C(0xb04a4a), hor: C(0xff8a3a), glow: C(0xff8a40), fog: C(0xc8784a), hemiSky: C(0xffc496), hemiGround: C(0x302018), sun: C(0xff9a50), sunI: 1.9, hemiI: 0.85, stars: 0.2, glowI: 1.0, aurora: 0, expo: 1.15 },
+  { name: 'torchlit', top: C(0x0c1a3a), mid: C(0x1e3a58), hor: C(0x5a7a78), glow: C(0xffe0a8), fog: C(0x3a5a58), hemiSky: C(0xa8c0d8), hemiGround: C(0x3a3424), sun: C(0xb4c8ee), sunI: 2.0, hemiI: 1.3, stars: 1, glowI: 0.6, aurora: 0, expo: 1.55 },
+  { name: 'mist',   top: C(0x4a6a7a), mid: C(0xa8c4a8), hor: C(0xf0e0b0), glow: C(0xffe8b8), fog: C(0xc4d0b0), hemiSky: C(0xe8f0d0), hemiGround: C(0x303a28), sun: C(0xffe4a8), sunI: 1.8, hemiI: 0.9, stars: 0.15, glowI: 0.7, aurora: 0, expo: 1.1 },
 ];
 
 const COLOR_KEYS = ['top', 'mid', 'hor', 'glow', 'fog', 'hemiSky', 'hemiGround', 'sun'];
-const NUM_KEYS = ['sunI', 'hemiI', 'stars', 'glowI', 'aurora'];
+const NUM_KEYS = ['sunI', 'hemiI', 'stars', 'glowI', 'aurora', 'expo'];
 
 export function createPhaseState() {
   const s = {};

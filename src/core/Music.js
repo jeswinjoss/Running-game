@@ -25,6 +25,16 @@ const CHORDS_AURORA = [
   [57, 60, 64, 69],
 ];
 const BASS_AURORA = [41, 43, 40, 45];
+// Ancient Kingdom: a heroic, treasure-hunt loop  Am - G - F - E (the E major gives it that old-world drama)
+const CHORDS_KINGDOM = [
+  [57, 60, 64, 69],
+  [55, 59, 62, 67],
+  [53, 57, 60, 65],
+  [52, 56, 59, 64],
+];
+const BASS_KINGDOM = [45, 43, 41, 40];
+const CHORD_SETS = [CHORDS, CHORDS_AURORA, CHORDS_KINGDOM];
+const BASS_SETS = [BASS, BASS_AURORA, BASS_KINGDOM];
 const ARP = [0, 1, 2, 3, 2, 1, 2, 1, 0, 2, 3, 2, 1, 2, 3, 1];
 const BASS_STEPS = new Set([0, 3, 6, 8, 11, 14]);
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -34,7 +44,7 @@ export class Music {
     this.sfx = sfx;
     this.enabled = true;
     this.mode = 'lobby';        // lobby | run
-    this.world = 0;             // 0 jungle score, 1 Aurora Realm score
+    this.world = 0;             // 0 jungle score, 1 Aurora Realm score, 2 Ancient Kingdom score
     this.runMix = 0;            // 0..1, smoothed
     this.intensity = 0;         // 0..1 from game speed
     this.ducked = false;
@@ -45,7 +55,7 @@ export class Music {
     this.audio = null;          // used only when MUSIC.file is set
   }
 
-  get bpm() { return 82 + this.runMix * 34 + this.intensity * 14 + this.world * 8; }
+  get bpm() { return 82 + this.runMix * 34 + this.intensity * 14 + (this.world ? 8 : 0) + (this.world === 2 ? 6 : 0); }
 
   _target() { return this.enabled ? MUSIC.volume * (this.ducked ? 0.5 : 1) : 0; }
 
@@ -105,7 +115,7 @@ export class Music {
   /* ----------------------------- controls ----------------------------- */
 
   setMode(mode) { this.mode = mode; }
-  setWorld(w) { this.world = w; if (this.padFilter) this.padFilter.frequency.setTargetAtTime(w ? 1900 : 1100, this.sfx.ctx.currentTime, 0.4); }
+  setWorld(w) { this.world = w; if (this.padFilter) this.padFilter.frequency.setTargetAtTime(w === 2 ? 1500 : w ? 1900 : 1100, this.sfx.ctx.currentTime, 0.4); }
   setIntensity(v) { this.intensity = v < 0 ? 0 : v > 1 ? 1 : v; }
 
   setEnabled(on) {
@@ -148,8 +158,8 @@ export class Music {
   _schedule(step, t) {
     const s = step % 16;
     const bar = Math.floor(step / 16) % 4;
-    const chord = (this.world ? CHORDS_AURORA : CHORDS)[bar];
-    const bassNote = (this.world ? BASS_AURORA : BASS)[bar];
+    const chord = CHORD_SETS[this.world][bar];
+    const bassNote = BASS_SETS[this.world][bar];
     const mix = this.runMix, it = this.intensity;
     const spb = 60 / this.bpm;
 

@@ -113,6 +113,9 @@ export class Game {
     };
     this.spawner.coins.onCollect = (x, y, z) => this._collectCoin(x, y, z);
     this.spawner.powerups.onCollect = (kind, x, y, z) => this._collectPowerup(kind, x, y, z);
+    // Ancient Kingdom hidden traps: they wake up (telegraph) as the runner approaches, then become dangerous
+    this.spawner.obstacles.onReveal = (o) => this._trapReveal(o);
+    this.spawner.obstacles.onArm = (o) => this._trapArm(o);
   }
 
   /* ---------------------------- public API ---------------------------- */
@@ -174,6 +177,7 @@ export class Game {
     this.scoreF = this.startScore;
     this.speed = RUN.baseSpeed;
     this.portal = 0;           // > 0 while the portal flash is covering the screen
+    this.portalTo = 0;         // the world the running portal leads to
     this.dustColor = 0xcfc29a;
     this.chain = 0;
     this.comboTimer = 0;
@@ -240,7 +244,12 @@ export class Game {
     const def = POWERUP_KINDS[kind];
     if (kind === 'shield') { this.fx.shield = true; this.player.setShield(true); }
     else if (kind === 'magnet') this.fx.magnet = POWERUP.duration;
-    else this.fx.double = POWERUP.duration;
+    else if (kind === 'treasure') {   // Ancient Kingdom relic: a burst of gold and a score bonus
+      this.scoreF += 500 * this.mult;
+      this._bumpChain(COMBO.nearBonus * 2);
+      for (let i = 0; i < 3; i++) this.particles.burst(x, y + i * 0.35, z, 0xffd24a, 22, 6 + i, 0.9, -4, 0.55);
+      this.sfx.coin(7);
+    } else this.fx.double = POWERUP.duration;
     this.stats.powerups++;
     this.particles.burst(x, y, z, def.color, 26, 5, 0.8, -1, 0.5);
     this.cameraRig.kick(3);
@@ -249,11 +258,50 @@ export class Game {
     this._emitFx(true);
   }
 
+  /** The furthest world whose score threshold has been reached. */
+  _targetWorld() {
+    let w = 0;
+    for (let i = 1; i < WORLDS.length; i++) if (this.scoreF >= WORLDS[i].score) w = i;
+    return w;
+  }
+
+  /** A hidden trap woke up: rumble and a puff of the trap's element, but it cannot hurt yet. */
+  _trapReveal(o) {
+    const g = o.group.position;
+    const col = o.type === 'fire' ? 0xff7a2a : o.type === 'flood' ? 0x7ad4f2 : 0xd9ccaa;
+    this.sfx.rumble();
+    this.cameraRig.shake(0.14);
+    this.particles.burst(g.x, 0.2, g.z, col, 14, 2.6, 0.7, -1, 0.35);
+    this.sfx.vibrate?.(30);
+  }
+
+  /** A hidden trap is now dangerous: flames, spikes or a flood. */
+  _trapArm(o) {
+    const g = o.group.position;
+    if (o.type === 'fire') {
+      this.sfx.fire();
+      this.particles.burst(g.x, 0.5, g.z, 0xff8a2a, 30, 5, 0.7, 2, 0.5);
+      this.particles.burst(g.x, 1.2, g.z, 0xffd060, 14, 3, 0.6, 3, 0.4);
+      this.cameraRig.shake(0.3);
+    } else if (o.type === 'spikes') {
+      this.sfx.spikes();
+      this.particles.burst(g.x, 0.2, g.z, 0xd9ccaa, 18, 4, 0.5, -3, 0.35);
+      this.cameraRig.shake(0.2);
+    } else {
+      this.sfx.splash();
+      this.particles.burst(0, 0.4, g.z, 0x7ad4f2, 46, 7, 0.9, -5, 0.5);
+      this.particles.burst(0, 0.9, g.z, 0xeafcff, 22, 4, 0.7, -4, 0.4);
+      this.cameraRig.shake(0.4);
+      this.cameraRig.kick(4);
+    }
+  }
+
   /** Score threshold reached: start the portal. The world swaps while the flash hides the screen. */
-  _beginPortal() {
+  _beginPortal(target = 1) {
     this.portal = PORTAL_TIME;
+    this.portalTo = target;
     this.spawner.clearAhead();
-    this.particles.burst(this.player.position.x, 1.4, 0, 0xc8a8ff, 40, 7, 1, -1, 0.6);
+    this.particles.burst(this.player.position.x, 1.4, 0, target === 2 ? 0xffd070 : 0xc8a8ff, 40, 7, 1, -1, 0.6);
     this.cameraRig.kick(8);
     this.cameraRig.shake(0.35);
     this.sfx.portal();
@@ -265,7 +313,7 @@ export class Game {
     this.stats.world = Math.max(this.stats.world, w);
     this.env.setWorld(w, this.distance);
     this.spawner.setWorld(w);
-    this.dustColor = w ? 0xc6b4ff : 0xcfc29a;
+    this.dustColor = w === 2 ? 0xc8a878 : w ? 0xc6b4ff : 0xcfc29a;
     if (!silent) this._evt('world', { index: w, name: WORLDS[w].name });
   }
 
@@ -295,7 +343,7 @@ export class Game {
   }
 
   _die() {
-    if (this.portal > 0) { this.portal = 0; this._setWorld(1); this._evt('portal-end'); }
+    if (this.portal > 0) { this.portal = 0; this._setWorld(this.portalTo); this._evt('portal-end'); }
     this.state = 'dying';
     this.deathTimer = 0;
     this.player.die();
@@ -412,6 +460,7 @@ export class Game {
     else if (dying) { const k = Math.max(0, 1 - this.deathTimer / DEATH_TIME); travel = this.speed * dt * k * k; } // world coasts to a halt
 
     this.env.update(travel, dt, this.distance, this.camera);
+    this.renderer.toneMappingExposure = this.env.exposure;   // lifted at night so the track stays readable
 
     if (running) {
       const fx = this.fx;
@@ -428,7 +477,7 @@ export class Game {
       }
 
       const { hit, near } = this.spawner.update(dt, travel, this.player, {
-        speedRatio, distance: this.distance, magnet: fx.magnet > 0, ignoreHits: fx.invuln > 0,
+        speedRatio, speed: this.speed, distance: this.distance, magnet: fx.magnet > 0, ignoreHits: fx.invuln > 0,
       });
       if (near) this._onNear(near);
 
@@ -439,14 +488,14 @@ export class Game {
 
       if (this.portal > 0) {
         this.portal -= dt;
-        if (this.portal <= 0) { this.portal = 0; this._setWorld(1); this._evt('portal-end'); }
+        if (this.portal <= 0) { this.portal = 0; this._setWorld(this.portalTo); this._evt('portal-end'); }
       }
 
       if (this.state === 'running') {
         this.distance += travel;
         this.scoreF += travel * SCORE.perMetre * (fx.double > 0 ? 2 : 1);
         this.speed = Math.min(RUN.maxSpeed, RUN.baseSpeed + this.distance * RUN.speedPerDistance);
-        if (this.world === 0 && this.portal === 0 && this.scoreF >= WORLDS[1].score) this._beginPortal();
+        if (this.portal === 0) { const tw = this._targetWorld(); if (tw > this.world) this._beginPortal(tw); }
         while (this.distance >= this.nextMilestone) {
           this.scoreF += SCORE.milestone;
           this._evt('milestone', this.nextMilestone);

@@ -73,5 +73,18 @@ export const MUSIC = {
 export const WORLDS = [
   { id: 'jungle', name: 'Lost Jungle', score: 0 },
   { id: 'aurora', name: 'Aurora Realm', score: 10000 },
+  { id: 'kingdom', name: 'Ancient Kingdom', score: 20000 },
 ];
 export const PORTAL_TIME = 0.5;   // seconds of flash before the world swaps
+
+/**
+ * Ancient Kingdom hidden traps. A trap looks like worn floor until the runner gets close; it then
+ * telegraphs (rumble, glowing cracks, seeping water) and only becomes dangerous once it is armed.
+ */
+export const TRAP = {
+  revealMin: 18,        // metres ahead at which a trap wakes up (at base speed)
+  revealMax: 30,        // ... and at top speed
+  revealPerSpeed: 1.15, // seconds of warning, converted to metres by the current speed
+  telegraph: 0.5,       // seconds between waking up and becoming dangerous
+  floodHalfDepth: 1.4,  // the flood is a pool about 2.8 m long
+};

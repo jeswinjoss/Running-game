@@ -8,6 +8,17 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.5.0',
+    date: '2026-12-02',
+    title: 'The Ancient Kingdom & brighter nights',
+    items: [
+      { tag: 'fixed', text: 'Night is no longer too dark: moonlight, ambient light and fog are much brighter after dusk and the camera exposure rises at night, in the jungle and the Aurora Realm, so the track and obstacles stay easy to read.' },
+      { tag: 'new', text: 'A third world opens at 20,000 points: the Ancient Kingdom, an old forest with a royal road, giant trees, torches, banners, ruined walls, gold hoards and a castle on the horizon. It has its own day cycle and music.' },
+      { tag: 'new', text: 'Hidden traps: some hazards look like worn floor until you get close, then they wake up. Flames burst from a floor grate (change lanes), spikes shoot up (jump) and a sudden flood surges across the whole path (jump). There is a short warning rumble before each one turns dangerous.' },
+      { tag: 'new', text: 'Visible hazards too: fallen logs (jump), lowered portcullis gates (slide) and stone guardians (change lanes), plus ancient relics to find for a big score bonus.' },
+    ],
+  },
+  {
     version: '4.4.0',
     date: '2026-11-30',
     title: 'Sharper graphics & easier to find',

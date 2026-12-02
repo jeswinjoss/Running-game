@@ -81,6 +81,7 @@ const GOAL_POOL = [
   { id: 'power2',   stat: 'powerups',    target: 2,    reward: 40, label: 'Grab 2 power-ups in one run' },
   { id: 'score3000',stat: 'score',       target: 3000, reward: 70, label: 'Score 3,000 points in one run' },
   { id: 'portal',   stat: 'world',       target: 1,    reward: 150, label: 'Reach the Aurora Realm (10,000 points)' },
+  { id: 'kingdom',  stat: 'world',       target: 2,    reward: 250, label: 'Reach the Ancient Kingdom (20,000 points)' },
   { id: 'shield1',  stat: 'shieldSaves', target: 1,    reward: 60, label: 'Survive a crash with a Shield' },
 ];
 
