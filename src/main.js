@@ -343,6 +343,8 @@ game.onEvent = (type, data) => {
   else if (type === 'world') {
     music.setWorld(data.index);
     $('worldName').textContent = data.name;
+    $('worldHint').textContent = data.index === 2 ? 'Hidden traps wake as you get close. Stay sharp, treasure hunter!' : 'New world, new dangers';
+    bannerEl.dataset.world = data.index;
     bannerEl.classList.remove('show'); void bannerEl.offsetWidth; bannerEl.classList.add('show');
   }
 };
@@ -426,7 +428,7 @@ function finishRun(g) {
   $('finalNear').textContent = s.near;
   const fw = $('finalWorld');
   fw.classList.toggle('hidden', !s.world);
-  fw.textContent = s.world ? 'Reached the Aurora Realm' : '';
+  fw.textContent = s.world === 2 ? 'Reached the Ancient Kingdom' : s.world ? 'Reached the Aurora Realm' : '';
   $('recordBadge').classList.toggle('hidden', !(result.isBest && s.score > 0));
   $('bestHint').textContent = result.rank > 0 ? `Leaderboard rank #${result.rank} \u00b7 Best: ${fmt(leaderboard.best())}` : `Best so far: ${fmt(leaderboard.best())}`;
   const list = $('goalsDone');
