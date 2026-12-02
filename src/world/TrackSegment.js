@@ -14,6 +14,8 @@ const ROCK_TINTS = [0x6d7a52, 0x7d8460, 0x5d6b48];
 const GLOW_TINTS = [0x5ff0d8, 0xff7ad9, 0xffc24a, 0x7aa8ff];
 const CRYSTAL_TINTS = [0x5ff0ff, 0xff7ad9, 0xa78bff, 0x7affc8, 0xffc27a];
 const ISLAND_TINTS = [0x5a4a9a, 0x6a5ab0, 0x4a3a88];
+const ANCIENT_LEAF = [0x2f6a3a, 0x4a7a2a, 0x8a7a2a, 0xb08a2a, 0x3a5a3a];   // deep greens with autumn gold
+const ANCIENT_BUSH = [0x2a5a30, 0x4a6a28, 0x7a6a24, 0x35502e];
 
 /**
  * One reusable chunk of track, in either world.
@@ -29,10 +31,12 @@ export class TrackSegment {
     this.group = new THREE.Group();
     this.jungle = new THREE.Group();
     this.fantasy = new THREE.Group();
+    this.kingdom = new THREE.Group();
     this._buildPath();
     this._buildJungle();
     this._buildFantasy();
-    this.group.add(this.jungle, this.fantasy);
+    this._buildKingdom();
+    this.group.add(this.jungle, this.fantasy, this.kingdom);
     this.setWorld(0);
   }
 
@@ -91,16 +95,42 @@ export class TrackSegment {
     };
   }
 
-  /** Swap the whole segment to another world (0 jungle, 1 aurora) and re-dress it. */
+  _buildKingdom() {
+    const { geo, mat } = this.shared;
+    const P = this.kingdom;
+    this.kInst = {
+      gTrunk: this._inst(P, geo.trunk, mat.bark, 6),
+      gCanA: this._inst(P, geo.canopy, mat.leaf, 6, { colors: true }),
+      gCanB: this._inst(P, geo.canopy, mat.leaf, 6, { colors: true }),
+      bush: this._inst(P, geo.bush, mat.leaf, 8, { colors: true }),
+      rock: this._inst(P, geo.rock, mat.rock, 6, { colors: true }),
+      wall: this._inst(P, geo.wall, mat.ruin, 2, { shadow: true }),
+      shaft: this._inst(P, geo.pillar, mat.ruin, 4, { shadow: true }),
+      shaftCap: this._inst(P, geo.pillarCap, mat.gold, 4),
+      post: this._inst(P, geo.torchPost, mat.torchPost, 6),
+      flame: this._inst(P, geo.flame, mat.flame, 6),
+      heap: this._inst(P, geo.heap, mat.gold, 4),
+      chest: this._inst(P, geo.chestBody, mat.chestWood, 2, { shadow: true }),
+      lid: this._inst(P, geo.chestLid, mat.gold, 2),
+      pole: this._inst(P, geo.bannerPole, mat.torchPost, 2),
+      banner: this._inst(P, geo.banner, mat.bannerCloth, 2),
+      archPost: this._inst(P, geo.archPost, mat.ruin, 2, { shadow: true }),
+      archBeam: this._inst(P, geo.archBeam, mat.ruin, 1, { shadow: true }),
+      archGold: this._inst(P, geo.archMoss, mat.gold, 1),
+    };
+  }
+
+  /** Swap the whole segment to another world (0 jungle, 1 aurora, 2 kingdom) and re-dress it. */
   setWorld(w) {
     this.world = w;
     const { mat } = this.shared;
-    this.path.material = w ? mat.crystalPath : mat.stone;
-    this.grooves.material = w ? mat.glowLine : mat.groove;
-    this.floors.material = w ? mat.cloud : mat.grass;
-    this.curbs.material = w ? mat.crystalCurb : mat.moss;
+    this.path.material = w === 2 ? mat.kingdomPath : w ? mat.crystalPath : mat.stone;
+    this.grooves.material = w === 2 ? mat.kingdomGroove : w ? mat.glowLine : mat.groove;
+    this.floors.material = w === 2 ? mat.forest : w ? mat.cloud : mat.grass;
+    this.curbs.material = w === 2 ? mat.kingdomCurb : w ? mat.crystalCurb : mat.moss;
     this.jungle.visible = w === 0;
     this.fantasy.visible = w === 1;
+    this.kingdom.visible = w === 2;
     this.randomize();
   }
 
@@ -137,7 +167,7 @@ export class TrackSegment {
 
   /** Re-scatter decoration for the active world. No allocations. */
   randomize() {
-    if (this.world === 1) this._dressFantasy(); else this._dressJungle();
+    if (this.world === 2) this._dressKingdom(); else if (this.world === 1) this._dressFantasy(); else this._dressJungle();
   }
 
   _dressJungle() {
@@ -246,7 +276,100 @@ export class TrackSegment {
     this._flush(I);
   }
 
+  _dressKingdom() {
+    const L = TRACK.segmentLength;
+    const edge = TRACK.pathWidth / 2;
+    const r = Math.random;
+    const I = this.kInst;
+    let gi = 0, bi = 0, ri = 0, wi = 0, si = 0, ti = 0, hi = 0, ci = 0, pi = 0;
+
+    for (const side of [-1, 1]) {
+      // giant ancient trees: thick trunks, huge canopies of dark green and autumn gold
+      for (let k = 0; k < 3; k++) {
+        const s = 1.9 + r() * 1.1;
+        const z = (k / 3 - 0.5) * L + r() * 8;
+        const x = side * (edge + 3.4 + r() * 9);
+        _tree.copy(this._setTRS(x, 0, z, s, s * (1 + r() * 0.4), s, r() * Math.PI));
+        this._setLocal(I.gTrunk, gi, _tree, 0, 2, 0, 1.3, 1.3, 1.3);
+        this._setLocal(I.gCanA, gi, _tree, 0, 6.4, 0, 1.6, 1.05, 1.6);
+        this._setLocal(I.gCanB, gi, _tree, 0.9, 8.3, 0.3, 1.0, 0.8, 1.0);
+        this._tint(I.gCanA, gi, ANCIENT_LEAF);
+        this._tint(I.gCanB, gi, ANCIENT_LEAF);
+        gi++;
+      }
+      for (let k = 0; k < 4; k++) {
+        const s = 0.6 + r() * 0.9;
+        I.bush.setMatrixAt(bi, this._setTRS(side * (edge + 0.9 + r() * 4.5), 0.3 * s, (r() - 0.5) * L, s * 1.3, s * 0.8, s * 1.1, r() * 3));
+        this._tint(I.bush, bi, ANCIENT_BUSH);
+        bi++;
+      }
+      for (let k = 0; k < 3; k++) {
+        const s = 0.5 + r() * 1.1;
+        I.rock.setMatrixAt(ri, this._setTRS(side * (edge + 0.8 + r() * 5), 0.2 * s, (r() - 0.5) * L, s, s * 0.7, s, r() * Math.PI, r() * 0.5, r() * 0.5));
+        this._tint(I.rock, ri, ROCK_TINTS);
+        ri++;
+      }
+      // a crumbling stretch of the old kingdom wall
+      if (r() > 0.45) {
+        I.wall.setMatrixAt(wi, this._setTRS(side * (edge + 5 + r() * 2), 1.3, (r() - 0.5) * (L - 6), 1, 0.6 + r() * 0.6, 1, Math.PI / 2 + (r() - 0.5) * 0.2));
+      } else I.wall.setMatrixAt(wi, ZERO);
+      wi++;
+      // broken pillars with a gold band
+      for (let k = 0; k < 2; k++) {
+        const s = 0.8 + r() * 0.4;
+        const z = (k - 0.5) * L * 0.6 + (r() - 0.5) * 6;
+        if (r() > 0.4) {
+          _tree.copy(this._setTRS(side * (edge + 1.7 + r() * 1.4), 0.15, z, s, s * (0.5 + r() * 0.55), s, r() * Math.PI));
+          this._setLocal(I.shaft, si, _tree, 0, 2.2, 0, 1, 1, 1);
+          this._setLocal(I.shaftCap, si, _tree, 0, 4.55, 0, 1, 1, 1);
+        } else { I.shaft.setMatrixAt(si, ZERO); I.shaftCap.setMatrixAt(si, ZERO); }
+        si++;
+      }
+      // torches line the royal road
+      for (let k = 0; k < 3; k++) {
+        const z = (k / 3 - 0.5) * L + 4;
+        const x = side * (edge + 0.75);
+        I.post.setMatrixAt(ti, this._setTRS(x, 1.2, z, 1, 1, 1));
+        I.flame.setMatrixAt(ti, this._setTRS(x, 2.72, z, 1, 1, 1));
+        ti++;
+      }
+      // treasure: gold heaps and the odd chest, tucked beside the path (look, but the coins on the road are for taking)
+      for (let k = 0; k < 2; k++) {
+        const s = 0.7 + r() * 0.8;
+        I.heap.setMatrixAt(hi++, this._setTRS(side * (edge + 1.4 + r() * 3.2), 0.3 * s, (r() - 0.5) * L, s, s, s, r() * 3));
+      }
+      if (r() > 0.55) {
+        const x = side * (edge + 1.6 + r() * 2.4), z = (r() - 0.5) * L, ry = (r() - 0.5) * 0.8 + (side > 0 ? -1.2 : 1.2);
+        I.chest.setMatrixAt(ci, this._setTRS(x, 0.3, z, 1, 1, 1, ry));
+        I.lid.setMatrixAt(ci, this._setTRS(x, 0.72, z, 1, 1, 1, ry));
+      } else { I.chest.setMatrixAt(ci, ZERO); I.lid.setMatrixAt(ci, ZERO); }
+      ci++;
+      // royal banners
+      if (r() > 0.4) {
+        const x = side * (edge + 1.15), z = (r() - 0.5) * L;
+        I.pole.setMatrixAt(pi, this._setTRS(x, 2.5, z, 1, 1, 1));
+        I.banner.setMatrixAt(pi, this._setTRS(x, 3.5, z, 1, 1, 1, Math.PI / 2));
+      } else { I.pole.setMatrixAt(pi, ZERO); I.banner.setMatrixAt(pi, ZERO); }
+      pi++;
+    }
+
+    // an old gate arching over the road
+    if (r() < 0.45) {
+      const z = (r() - 0.5) * (L - 8);
+      const px = edge + 1.3;
+      I.archPost.setMatrixAt(0, this._setTRS(-px, 3.75, z, 1, 1, 1));
+      I.archPost.setMatrixAt(1, this._setTRS(px, 3.75, z, 1, 1, 1));
+      I.archBeam.setMatrixAt(0, this._setTRS(0, 7.9, z, 1, 1, 1));
+      I.archGold.setMatrixAt(0, this._setTRS(0, 8.55, z, 1, 1, 1));
+    } else {
+      I.archPost.setMatrixAt(0, ZERO); I.archPost.setMatrixAt(1, ZERO);
+      I.archBeam.setMatrixAt(0, ZERO); I.archGold.setMatrixAt(0, ZERO);
+    }
+    this._flush(I);
+  }
+
   dispose() {
+    for (const key in this.kInst) this.kInst[key].dispose();
     for (const key in this.inst) this.inst[key].dispose();
     for (const key in this.fInst) this.fInst[key].dispose();
   }

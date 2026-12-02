@@ -26,7 +26,7 @@ export class Spawner {
     this.obstacles.setTheme(w);
     this.coins.setTheme(w);
     this.clearAhead();
-    this.distanceToNext = w ? 30 : SPAWN.minGap;
+    this.distanceToNext = w ? 30 : SPAWN.minGap;   // a breather after the portal
   }
 
   /** Remove everything on the track ahead (used by the portal so nothing is left half-way through). */
@@ -57,7 +57,7 @@ export class Spawner {
       const gap = SPAWN.minGap + Math.random() * (SPAWN.maxGap - SPAWN.minGap);
       this.distanceToNext = gap * (0.85 + 0.4 * ctx.speedRatio) + extra;
     }
-    const { hit, near } = this.obstacles.update(travel, player, ctx.ignoreHits);
+    const { hit, near } = this.obstacles.update(travel, player, ctx.ignoreHits, dt, ctx.speed);
     const coins = this.coins.update(dt, travel, player, ctx.magnet);
     this.powerups.update(dt, travel, player);
     return { hit, near, coins };
@@ -70,7 +70,20 @@ export class Spawner {
     let roll = Math.random();
     let pattern;
 
-    if (this.world === 1) {
+    if (this.world === 2) {
+      // Ancient Kingdom: a treasure hunt. Visible hazards, hidden traps that wake as you approach, and relics to find.
+      if (roll < 0.1) pattern = 'coins';
+      else if (roll < 0.18) pattern = 'arc';
+      else if (roll < 0.27) pattern = 'single';
+      else if (roll < 0.35) pattern = 'double';
+      else if (roll < 0.42) pattern = 'slalom';
+      else if (roll < 0.54) pattern = 'trapFire';
+      else if (roll < 0.65) pattern = 'trapSpikes';
+      else if (roll < 0.76) pattern = 'trapFlood';
+      else if (roll < 0.87) pattern = 'trapMix';
+      else if (roll < 0.95) pattern = 'chest';
+      else pattern = 'coins';
+    } else if (this.world === 1) {
       // Aurora Realm: denser, with the new full-width energy wave
       if (roll < 0.1) pattern = 'coins';
       else if (roll < 0.26) pattern = 'arc';
@@ -83,7 +96,8 @@ export class Spawner {
     else if (roll < 0.62 - hard * 0.1) pattern = 'single';
     else if (roll < 0.86 - hard * 0.1 || distance < 350) pattern = 'double';
     else pattern = 'slalom';
-    if (pattern === this.lastPattern && pattern !== 'coins') pattern = 'coins'; // breathing room between repeats
+    if (pattern === this.lastPattern && pattern !== 'coins') pattern = 'coins';
+    if (this.world === 2 && pattern.startsWith('trap') && this.lastPattern.startsWith('trap') && Math.random() < 0.6) pattern = 'coins'; // traps need room to breathe
     this.lastPattern = pattern;
 
     switch (pattern) {
@@ -120,6 +134,48 @@ export class Spawner {
         const free = LANES.find((l) => !blocked.includes(l));
         for (const lane of blocked) this.obstacles.spawn(Math.random() < 0.5 ? 'barrier' : 'beam', lane, z); // never two blockers: always leave an escape
         this._coinLine(free, z, 4);
+        break;
+      }
+      case 'trapFire': {
+        // hidden flame jets in one lane; sometimes a coin trail lures you towards it
+        const lane = pick(LANES);
+        this.obstacles.spawn('fire', lane, z);
+        if (Math.random() < 0.45) this._coinLine(lane, z + 9, 3);
+        this._coinLine(pick(LANES.filter((l) => l !== lane)), z + 2, 3);
+        extra = 5;
+        break;
+      }
+      case 'trapSpikes': {
+        // hidden spikes in one or two lanes: there is always a free lane, and a jump clears them
+        const blocked = Math.random() < 0.35 ? [...LANES].sort(() => Math.random() - 0.5).slice(0, 2) : [pick(LANES)];
+        for (const lane of blocked) this.obstacles.spawn('spikes', lane, z);
+        this._coinArc(blocked[0], z, 7);
+        extra = 5;
+        break;
+      }
+      case 'trapFlood': {
+        // a flood surges across the whole path; the arc of coins above it is the clue
+        this.obstacles.spawn('flood', 0, z);
+        this._coinArc(0, z, 7);
+        this._coinLine(pick(LANES), z - 14, 3);
+        extra = 9;
+        break;
+      }
+      case 'trapMix': {
+        // a visible guardian in one lane, a hidden trap in another: only one lane is truly safe
+        const order = [...LANES].sort(() => Math.random() - 0.5);
+        this.obstacles.spawn('blocker', order[0], z);
+        this.obstacles.spawn(Math.random() < 0.5 ? 'fire' : 'spikes', order[1], z - 2);
+        this._coinLine(order[2], z - 1, 4);
+        extra = 8;
+        break;
+      }
+      case 'chest': {
+        // a relic in a lane guarded by a jump, flanked by treasure
+        const lane = pick(LANES);
+        if (!this.powerups.anyActive()) this.powerups.spawn('treasure', lane * LANE_WIDTH, z - 6);
+        this._coinLine(pick(LANES), z, 5);
+        this.obstacles.spawn('barrier', lane, z + 5);
         break;
       }
       case 'wave': {

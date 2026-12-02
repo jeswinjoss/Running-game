@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { LANE_WIDTH, TRACK, PHASE_LENGTH } from '../core/constants.js';
 import {
   makeStoneTexture, makeStoneBump, makeGrassTexture, makeGlowTexture, makeRayTexture, makeCrystalPathTexture, makeCloudTexture,
+  makeAncientPathTexture, makeForestFloorTexture, PHASES_KINGDOM,
   createSky, createRays, createFireflies, createPhaseState, samplePhase, PHASES, PHASES_AURORA,
 } from '../core/gfx.js';
 import { TrackSegment } from './TrackSegment.js';
@@ -18,7 +19,8 @@ export class Environment {
     this.segments = [];
     this._owned = [];
     this.time = 0;
-    this.world = 0;   // 0 = Lost Jungle, 1 = Aurora Realm
+    this.world = 0;   // 0 = Lost Jungle, 1 = Aurora Realm, 2 = Ancient Kingdom
+    this.exposure = 1.05;   // camera exposure for the current time of day (Game applies it every frame)
     this._phaseBase = 0;   // distance at which the current world began (its day cycle starts there)
     this.phase = createPhaseState();
     this._lastPhaseT = -1;
@@ -121,6 +123,34 @@ export class Environment {
     far.visible = false;
     this.backdropAurora = far;
     this.scene.add(far);
+
+    // Ancient Kingdom backdrop: a ruined castle on a hill, ringed by giant dark trees, windows lit by torchlight
+    const kd = new THREE.Group();
+    const castleMat = this._own(new THREE.MeshStandardMaterial({ color: 0x5a5648, roughness: 1, flatShading: true }));
+    const roofMat = this._own(new THREE.MeshStandardMaterial({ color: 0x6a3a2a, roughness: 1, flatShading: true }));
+    const winMat = this._own(new THREE.MeshBasicMaterial({ color: 0xffc060 }));
+    const hillMat2 = this._own(new THREE.MeshStandardMaterial({ color: 0x2a4a30, roughness: 1, flatShading: true }));
+    const treeMat = this._own(new THREE.MeshStandardMaterial({ color: 0x1f4a2c, roughness: 1, flatShading: true }));
+    const box = this._own(new THREE.BoxGeometry(1, 1, 1));
+    const cyl = this._own(new THREE.CylinderGeometry(1, 1, 1, 8));
+    const cone = this._own(new THREE.ConeGeometry(1, 1, 8));
+    const mesh = (g, m, x, y, z, sx, sy, sz) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); kd.add(o); return o; };
+    mesh(cone, hillMat2, 28, 14, -155, 60, 28, 40);
+    mesh(box, castleMat, 28, 34, -152, 34, 12, 10);                      // curtain wall
+    for (const [x, h] of [[12, 26], [28, 34], [44, 28]]) {               // towers with pointed roofs
+      mesh(cyl, castleMat, x, 28 + h / 4, -152, 5, h / 2, 5);
+      mesh(cone, roofMat, x, 28 + h / 2 + 4, -152, 6.5, 8, 6.5);
+      mesh(box, winMat, x, 30 + h / 4, -146.5, 1.1, 2.2, 0.2);
+    }
+    mesh(box, winMat, 24, 36, -146.8, 1.6, 2.4, 0.2);
+    mesh(box, winMat, 32, 36, -146.8, 1.6, 2.4, 0.2);
+    for (let i = 0; i < 20; i++) {                                       // giant trees along the horizon
+      const x = -140 + i * 14 + Math.random() * 8, h = 28 + Math.random() * 26, w = 9 + Math.random() * 8;
+      mesh(cone, treeMat, x, h / 2 - 3, -135 - Math.random() * 25, w, h, w);
+    }
+    kd.visible = false;
+    this.backdropKingdom = kd;
+    this.scene.add(kd);
   }
 
   _setupSharedAssets() {
@@ -162,6 +192,14 @@ export class Environment {
     const cloudTex = this._own(makeCloudTexture());
     cloudTex.repeat.set(6, 5);
 
+    // Ancient Kingdom materials / textures
+    const kPathTex = this._own(makeAncientPathTexture());
+    kPathTex.repeat.set(3, 12);
+    const forestTex = this._own(makeForestFloorTexture());
+    forestTex.repeat.set(10, 8);
+    // flames are unlit and flicker (see update); gold and the torch glow are lit but emissive
+    const flame = this._own(new THREE.MeshBasicMaterial({ color: 0xffa030 }));
+
     const canopy = g(new THREE.IcosahedronGeometry(1.7, 1));
     const cap = g(new THREE.SphereGeometry(0.3, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2));
 
@@ -190,6 +228,14 @@ export class Environment {
         islandRock: g(new THREE.ConeGeometry(2.2, 2.6, 7)),
         islandTop: g(new THREE.CylinderGeometry(2.3, 2.2, 0.28, 9)),
         ring: g(new THREE.TorusGeometry(6.6, 0.22, 8, 40)),
+        wall: g(new THREE.BoxGeometry(5, 2.6, 0.9)),
+        torchPost: g(new THREE.CylinderGeometry(0.07, 0.1, 2.4, 6)),
+        flame: g(new THREE.ConeGeometry(0.2, 0.62, 7)),
+        heap: g(new THREE.ConeGeometry(0.9, 0.7, 8)),
+        chestBody: g(new THREE.BoxGeometry(1, 0.6, 0.7)),
+        chestLid: g(new THREE.BoxGeometry(1.06, 0.24, 0.76)),
+        bannerPole: g(new THREE.CylinderGeometry(0.06, 0.06, 5, 6)),
+        banner: g(new THREE.PlaneGeometry(0.95, 2.3)),
       },
       mat: {
         stone: m({ color: 0xb4ab92, map: stoneTex, bumpMap: stoneBump, bumpScale: 1.6 }),
@@ -210,6 +256,15 @@ export class Environment {
         islandRock: m({ color: 0xffffff, flatShading: true }),
         islandTop: m({ color: 0x66e0b8, emissive: 0x1a6a5a, emissiveIntensity: 0.6, flatShading: true }),
         ring: this._own(new THREE.MeshBasicMaterial({ color: 0xff8fe8 })),
+        kingdomPath: m({ color: 0xffffff, map: kPathTex, roughness: 0.9 }),
+        kingdomGroove: m({ color: 0x3a2e1c }),
+        forest: m({ color: 0xffffff, map: forestTex }),
+        kingdomCurb: m({ color: 0x8a7a58, flatShading: true }),
+        flame,
+        gold: m({ color: 0xffc83a, emissive: 0xa06a00, emissiveIntensity: 0.7, roughness: 0.3, metalness: 0.8, flatShading: true }),
+        chestWood: m({ color: 0x6a3f1e, flatShading: true }),
+        bannerCloth: m({ color: 0xa8281e, emissive: 0x3a0a08, emissiveIntensity: 0.5, side: THREE.DoubleSide, flatShading: true }),
+        torchPost: m({ color: 0x3e2a18, flatShading: true }),
       },
     };
   }
@@ -227,11 +282,12 @@ export class Environment {
   applyPhase(t) {
     if (Math.abs(t - this._lastPhaseT) < 0.0004) return;
     this._lastPhaseT = t;
-    const p = samplePhase(t, this.phase, this.world ? PHASES_AURORA : PHASES);
+    const p = samplePhase(t, this.phase, this.world === 2 ? PHASES_KINGDOM : this.world === 1 ? PHASES_AURORA : PHASES);
     this.sky.apply(p);
     this.scene.fog.color.copy(p.hor).lerp(p.mid, 0.12);
     this.hemi.color.copy(p.hemiSky); this.hemi.groundColor.copy(p.hemiGround); this.hemi.intensity = p.hemiI;
     this.sun.color.copy(p.sun); this.sun.intensity = p.sunI;
+    this.exposure = p.expo;
     const night = p.stars;
     this.shared.glowCap.color.setScalar(0.45 + night * 0.85);
     this.shared.mat.glowLine.color.setScalar(0.7 + night * 0.3);
@@ -240,7 +296,7 @@ export class Environment {
     this._rayIntensity = Math.max(0, 1 - night * 1.2);
   }
 
-  /** Swap the whole environment to another world (0 jungle / 1 aurora). Called while the screen is hidden by the portal flash. */
+  /** Swap the whole environment to another world (0 jungle / 1 aurora / 2 kingdom). Called while the screen is hidden by the portal flash. */
   setWorld(w, distance = 0) {
     if (w === this.world) return;
     this.world = w;
@@ -248,7 +304,8 @@ export class Environment {
     this.segments.forEach((seg) => seg.setWorld(w));
     this.backdrop.visible = w === 0;
     this.backdropAurora.visible = w === 1;
-    this.fireflies.material.color.set(w ? 0xc8a8ff : 0xd9ff8a);
+    this.backdropKingdom.visible = w === 2;
+    this.fireflies.material.color.set(w === 2 ? 0xffd070 : w ? 0xc8a8ff : 0xd9ff8a);
     this._lastPhaseT = -1;
     this.applyPhase(0);
   }
@@ -274,6 +331,11 @@ export class Environment {
     this.applyPhase((((distance - this._phaseBase) / PHASE_LENGTH) % 1 + 1) % 1);
     this.rays.update(this.time, this._rayIntensity ?? 1);
     this.sky.update(this.time);
+    if (this.world === 2) {   // torch flames and treasure glints flicker
+      const f = 0.82 + 0.18 * Math.sin(this.time * 17) * Math.sin(this.time * 5.3 + 1);
+      this.shared.mat.flame.color.setRGB(1, 0.62 * f, 0.18 * f);
+      this.shared.mat.gold.emissiveIntensity = 0.7 + 0.3 * Math.sin(this.time * 3);
+    }
     this.fireflies.update(this.time, travel);
     this.sky.mesh.position.copy(camera.position); // sky never parallaxes
   }
