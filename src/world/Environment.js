@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LANE_WIDTH, TRACK, PHASE_LENGTH } from '../core/constants.js';
-import { DEVICE } from '../core/device.js';
 import {
   makeStoneTexture, makeStoneBump, makeGrassTexture, makeGlowTexture, makeRayTexture, makeCrystalPathTexture, makeCloudTexture,
   makeAncientPathTexture, makeForestFloorTexture, PHASES_KINGDOM,
@@ -25,6 +24,7 @@ export class Environment {
     this._phaseBase = 0;   // distance at which the current world began (its day cycle starts there)
     this.phase = createPhaseState();
     this._lastPhaseT = -1;
+    this.chasmAt = null;   // (fc) => boolean: should the segment centred at fc (metres run) be a chasm? (Wild Vines)
 
     this._setupSharedAssets();
     this._setupAtmosphere();
@@ -62,8 +62,8 @@ export class Environment {
     sun.position.set(-14, 24, 10);
     sun.target.position.set(0, 0, -6);
     sun.castShadow = true;
-    const small = DEVICE.mobile || DEVICE.lowEnd;
-    sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);   // crisper shadow edges on desktop
+    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);   // crisper shadow edges on desktop
     sun.shadow.radius = 2.5;
     const c = sun.shadow.camera;
     c.left = -16; c.right = 16; c.top = 22; c.bottom = -22;
@@ -180,12 +180,21 @@ export class Environment {
     for (let i = 0; i < 6; i++) grooveParts.push(new THREE.BoxGeometry(W - 0.2, 0.02, 0.06).translate(0, 0.161, -L / 2 + (i + 0.5) * (L / 6)));
     const floorParts = [-1, 1].map((s) => new THREE.BoxGeometry(40, 0.3, L).translate(s * (W / 2 + 20), -0.15, 0));
     const curbParts = [-1, 1].map((s) => new THREE.BoxGeometry(0.6, 0.55, L).translate(s * (W / 2 + 0.2), 0.2, 0));
+    // Wild Vines: rock under the path / ground, and the abyss plane used where the path is missing
+    const skirtH = 9.2, skirtY = -0.05 - skirtH / 2;
+    const skirtSideParts = [-1, 1].map((s) => new THREE.BoxGeometry(40, skirtH, L).translate(s * (W / 2 + 20), skirtY, 0));
+    const pitGeo = new THREE.PlaneGeometry(W + 0.2, L);
+    pitGeo.rotateX(-Math.PI / 2);
+    pitGeo.translate(0, -9, 0);
     const merged = {
+      skirt: g(new THREE.BoxGeometry(W, skirtH, L).translate(0, skirtY, 0)),
+      skirtSides: g(mergeGeometries(skirtSideParts)),
+      pit: g(pitGeo),
       grooves: g(mergeGeometries(grooveParts)),
       floors: g(mergeGeometries(floorParts)),
       curbs: g(mergeGeometries(curbParts)),
     };
-    [...grooveParts, ...floorParts, ...curbParts].forEach((p) => p.dispose());
+    [...grooveParts, ...floorParts, ...curbParts, ...skirtSideParts].forEach((p) => p.dispose());
 
     // Aurora Realm materials / textures
     const crystalTex = this._own(makeCrystalPathTexture());
@@ -240,6 +249,9 @@ export class Environment {
       },
       mat: {
         stone: m({ color: 0xb4ab92, map: stoneTex, bumpMap: stoneBump, bumpScale: 1.6 }),
+        cliff: m({ color: 0x5a5440, flatShading: true }),
+        pit: this._own(new THREE.MeshBasicMaterial({ color: 0x0b1a14 })),
+        mist: this._own(new THREE.MeshBasicMaterial({ color: 0xbfe6c8, transparent: true, opacity: 0.22, depthWrite: false })),
         groove: m({ color: 0x4e473a }),
         grass: m({ color: 0xffffff, map: grassTex }),
         moss: m({ color: 0x5e7a3a, flatShading: true }),
@@ -311,6 +323,16 @@ export class Environment {
     this.applyPhase(0);
   }
 
+  /** Every segment back to solid ground (new run). */
+  clearChasm() { for (const seg of this.segments) if (seg.chasm) seg.setChasm(false); this.setVinesActive(false); }
+
+  /** Rock under the path (the cliff face at the chasm edge) is only drawn while the Wild Vines section is on. */
+  setVinesActive(on) {
+    if (this._vinesOn === on) return;
+    this._vinesOn = on;
+    for (const seg of this.segments) { seg.skirtOn = on; seg._applyChasm(); }
+  }
+
   setShadows(on) { this.sun.castShadow = on; }
   setEffects(on) { this._effects = on; this.fireflies.setVisible(on); if (!on) this.rays.group.visible = false; this._lastPhaseT = -1; }
 
@@ -327,6 +349,7 @@ export class Environment {
       if (seg.group.position.z > L * 1.5) {
         seg.group.position.z -= total;
         seg.randomize();
+        seg.setChasm(this.chasmAt ? this.chasmAt(distance + travel - seg.group.position.z) : false);
       }
     }
     this.applyPhase((((distance - this._phaseBase) / PHASE_LENGTH) % 1 + 1) % 1);

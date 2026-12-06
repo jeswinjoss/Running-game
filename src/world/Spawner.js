@@ -51,7 +51,9 @@ export class Spawner {
    */
   update(dt, travel, player, ctx) {
     this.distanceToNext -= travel;
-    if (this.distanceToNext <= 0) {
+    if (this.distanceToNext <= 0 && ctx.blockSpawn) {
+      this.distanceToNext = 4;      // Wild Vines: the track around the chasm is kept clear of obstacles
+    } else if (this.distanceToNext <= 0) {
       const extra = this._spawnPattern(ctx);
       // gaps grow with speed so the player always has similar reaction time
       const gap = SPAWN.minGap + Math.random() * (SPAWN.maxGap - SPAWN.minGap);

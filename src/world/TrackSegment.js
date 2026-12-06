@@ -51,6 +51,35 @@ export class TrackSegment {
     this.curbs.castShadow = true;
     this.curbs.receiveShadow = true;
     this.group.add(this.path, this.grooves, this.floors, this.curbs);
+
+    // Wild Vines chasm: solid rock under the jungle path (its end face is the cliff at the edge of the chasm) ...
+    this.skirt = new THREE.Mesh(geo.skirt, mat.cliff);
+    this.skirtSides = new THREE.Mesh(geo.skirtSides, mat.cliff);
+    // ... and, where the path is missing, a dark abyss with a layer of mist
+    this.pit = new THREE.Mesh(geo.pit, mat.pit);
+    this.mist = new THREE.Mesh(geo.pit, mat.mist);
+    this.mist.position.y = 5;
+    this.mist.renderOrder = 2;
+    this.pit.visible = this.mist.visible = false;
+    this.chasm = false;
+    this.skirtOn = false;      // only while the Wild Vines section is active: no extra draw calls the rest of the time
+    this.group.add(this.skirt, this.skirtSides, this.pit, this.mist);
+  }
+
+  /** Turn this segment into a gap in the path (Wild Vines) or back into normal track. Only ever used in the jungle. */
+  setChasm(on) {
+    if (on && this.world !== 0) on = false;
+    this.chasm = on;
+    this._applyChasm();
+  }
+
+  _applyChasm() {
+    const on = this.chasm, jungle = this.world === 0;
+    this.path.visible = this.grooves.visible = this.curbs.visible = !on;
+    this.skirt.visible = jungle && this.skirtOn && !on;
+    this.skirtSides.visible = jungle && this.skirtOn;
+    this.pit.visible = this.mist.visible = on;
+    if (this.inst) for (const k of ['shaft', 'shaftCap', 'archPost', 'archBeam', 'archMoss']) this.inst[k].visible = !on;   // no ruins floating over the gap
   }
 
   _inst(parent, geometry, material, count, { shadow = false, colors = false } = {}) {
@@ -131,6 +160,8 @@ export class TrackSegment {
     this.jungle.visible = w === 0;
     this.fantasy.visible = w === 1;
     this.kingdom.visible = w === 2;
+    this.chasm = false;
+    this._applyChasm();
     this.randomize();
   }
 
