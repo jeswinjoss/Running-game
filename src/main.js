@@ -285,7 +285,14 @@ $('resetBtn').addEventListener('click', () => {
 });
 
 /* ---------------- HUD ---------------- */
-const flashEl = $('portalFlash'), bannerEl = $('worldBanner');
+const flashEl = $('portalFlash'), bannerEl = $('worldBanner'), worldSmallEl = $('worldSmall'), vineHintEl = $('vineHint');
+function showBanner(world, small, name, hint) {
+  worldSmallEl.textContent = small;
+  $('worldName').textContent = name;
+  $('worldHint').textContent = hint;
+  bannerEl.dataset.world = world;
+  bannerEl.classList.remove('show'); void bannerEl.offsetWidth; bannerEl.classList.add('show');
+}
 const scoreEl = $('score'), coinsEl = $('coins'), distanceEl = $('distance'), comboEl = $('combo'), fxRow = $('fxRow'), toastEl = $('toast'), speedFx = $('speedFx');
 let comboShown = 1;
 
@@ -337,19 +344,25 @@ game.onEvent = (type, data) => {
   else if (type === 'powerup') toast(data.label);
   else if (type === 'shield-break') toast('Shield broken!');
   else if (type === 'combo-up') toast(`Combo x${data}`);
-  else if (type === 'crash') music.setMode('lobby');   // the beat drops out as you crash
+  else if (type === 'crash') { music.setMode('lobby'); vineHintEl.classList.add('hidden'); }   // the beat drops out as you crash
+  else if (type === 'vine-zone') {
+    showBanner('vine', 'Canopy ahead', 'Wild Vines', 'Swipe up to jump, HOLD to grab a vine, let go to fly to the next');
+    vineHintEl.classList.remove('hidden');
+  } else if (type === 'vine') toast(data.perfect ? `Perfect catch! +${data.points}` : `Vine! +${data.points}`);
+  else if (type === 'route') {
+    showBanner('vine', 'Canopy crossed', 'Back on the route', data.bonus ? `Route bonus +${data.bonus}` : 'Keep running!');
+    vineHintEl.classList.add('hidden');
+  }
   else if (type === 'portal-start') flashEl.classList.add('on');
   else if (type === 'portal-end') flashEl.classList.remove('on');
   else if (type === 'world') {
     music.setWorld(data.index);
-    $('worldName').textContent = data.name;
-    $('worldHint').textContent = data.index === 2 ? 'Hidden traps wake as you get close. Stay sharp, treasure hunter!' : 'New world, new dangers';
-    bannerEl.dataset.world = data.index;
-    bannerEl.classList.remove('show'); void bannerEl.offsetWidth; bannerEl.classList.add('show');
+    showBanner(data.index, 'Portal crossed', data.name, data.index === 2 ? 'Hidden traps wake as you get close. Stay sharp, treasure hunter!' : 'New world, new dangers');
   }
 };
 
 function resetWorldUi() {
+  vineHintEl.classList.add('hidden');
   flashEl.classList.remove('on');
   bannerEl.classList.remove('show');
   music.setWorld(0);
@@ -447,8 +460,8 @@ function finishRun(g) {
   $('finalCoins').textContent = s.coins;
   $('finalNear').textContent = s.near;
   const fw = $('finalWorld');
-  fw.classList.toggle('hidden', !s.world);
-  fw.textContent = s.world === 2 ? 'Reached the Ancient Kingdom' : s.world ? 'Reached the Aurora Realm' : '';
+  fw.classList.toggle('hidden', !(s.world || s.vines));
+  fw.textContent = s.world === 2 ? 'Reached the Ancient Kingdom' : s.world ? 'Reached the Aurora Realm' : s.vines ? `Swung across ${s.vines} ${s.vines === 1 ? 'vine' : 'vines'}` : '';
   $('recordBadge').classList.toggle('hidden', !(result.isBest && s.score > 0));
   $('bestHint').textContent = result.rank > 0 ? `Leaderboard rank #${result.rank} \u00b7 Best: ${fmt(leaderboard.best())}` : `Best so far: ${fmt(leaderboard.best())}`;
   const list = $('goalsDone');
