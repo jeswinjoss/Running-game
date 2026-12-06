@@ -346,7 +346,7 @@ game.onEvent = (type, data) => {
   else if (type === 'combo-up') toast(`Combo x${data}`);
   else if (type === 'crash') { music.setMode('lobby'); vineHintEl.classList.add('hidden'); }   // the beat drops out as you crash
   else if (type === 'vine-zone') {
-    showBanner('vine', 'Canopy ahead', 'Wild Vines', 'Swipe up to jump, HOLD to grab a vine, let go to fly to the next');
+    showBanner('vine', 'Canopy ahead', 'Wild Vines', 'Jump and you catch a vine by yourself. Swipe left or right to leap to the next one');
     vineHintEl.classList.remove('hidden');
   } else if (type === 'vine') toast(data.perfect ? `Perfect catch! +${data.points}` : `Vine! +${data.points}`);
   else if (type === 'route') {
