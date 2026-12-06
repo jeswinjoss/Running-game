@@ -6,26 +6,30 @@ export const CHARACTERS = [
   {
     id: 'explorer',
     name: 'Explorer',
-    tag: 'Fedora & bedroll',
-    colors: { gear: 'explorer', shirt: 0xc2562c, pants: 0x3b4a63, hat: 0x7a5a33, pack: 0x4f6b3a, skin: 0xe0ac80, accent: 0xf0c348, hair: 0x3a2417 },
+    tag: 'Fedora, vest & whip',
+    build: { h: 1.04, w: 1.0, head: 1.0 },
+    colors: { gear: 'explorer', build: { h: 1.04, w: 1.0, head: 1.0 }, shirt: 0xd08a3e, pants: 0x3a4468, hat: 0x6b4a2b, pack: 0x4a6b3a, skin: 0xe0ac80, accent: 0xe0523a, hair: 0x3a2417 },
   },
   {
     id: 'ranger',
     name: 'Ranger',
     tag: 'Hooded archer',
-    colors: { gear: 'ranger', shirt: 0x3f6a48, pants: 0x29321f, hat: 0x2f5a3a, pack: 0x5a3a22, skin: 0xdba57a, accent: 0xb9d27a, hair: 0x2a1f16 },
+    build: { h: 1.09, w: 0.93, head: 0.96 },
+    colors: { gear: 'ranger', build: { h: 1.09, w: 0.93, head: 0.96 }, shirt: 0x4d7a3a, pants: 0x2b3322, hat: 0x2e6b57, pack: 0x6a4527, skin: 0xdba57a, accent: 0xc4e86b, hair: 0x6b3a1e },
   },
   {
     id: 'scout',
     name: 'Scout',
-    tag: 'Goggles & satchel',
-    colors: { gear: 'scout', shirt: 0x3a6ea5, pants: 0x2b2b3a, hat: 0xb8452f, pack: 0x6b5a3f, skin: 0xe7bd93, accent: 0xf1e6c4, hair: 0x7a4a22 },
+    tag: 'Aviator cap & goggles',
+    build: { h: 0.94, w: 0.95, head: 1.14 },
+    colors: { gear: 'scout', build: { h: 0.94, w: 0.95, head: 1.14 }, shirt: 0x2f86c8, pants: 0x3a3350, hat: 0xa04a2a, pack: 0x7a5f3a, skin: 0xe7bd93, accent: 0xf4d35e, hair: 0x2a1a12 },
   },
   {
     id: 'relic-hunter',
     name: 'Relic hunter',
     tag: 'Pith helmet & cape',
-    colors: { gear: 'relic', shirt: 0x8a4a9b, pants: 0x332238, hat: 0xd8b66a, pack: 0x5c3566, skin: 0xc98a60, accent: 0x4fd1c5, hair: 0x14101a },
+    build: { h: 1.0, w: 1.1, head: 0.98 },
+    colors: { gear: 'relic', build: { h: 1.0, w: 1.1, head: 0.98 }, shirt: 0x7a2f4f, pants: 0x2a2230, hat: 0xe3cf9a, pack: 0x5b2a6b, skin: 0xc98a60, accent: 0x4fd1c5, hair: 0x14101a },
   },
 ];
 

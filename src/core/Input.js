@@ -14,12 +14,21 @@ export class Input {
     this._onTouchStart = this._onTouchStart.bind(this);
     this._onTouchMove = this._onTouchMove.bind(this);
     this._onTouchEnd = this._onTouchEnd.bind(this);
+    this._onPointerDown = this._onPointerDown.bind(this);
+    this._onPointerMove = this._onPointerMove.bind(this);
+    this._onPointerUp = this._onPointerUp.bind(this);
+    this.pad = { x: 0, y: 0, btn: [] };   // gamepad edge-detection state
 
     window.addEventListener('keydown', this._onKey);
     target.addEventListener('touchstart', this._onTouchStart, { passive: false });
     target.addEventListener('touchmove', this._onTouchMove, { passive: false });
     target.addEventListener('touchend', this._onTouchEnd);
     target.addEventListener('touchcancel', this._onTouchEnd);
+    // mouse / pen drag = swipe (fingers keep using the touch handlers above, so nothing fires twice)
+    target.addEventListener('pointerdown', this._onPointerDown);
+    target.addEventListener('pointermove', this._onPointerMove);
+    target.addEventListener('pointerup', this._onPointerUp);
+    target.addEventListener('pointercancel', this._onPointerUp);
   }
 
   on(action, fn) {
@@ -79,12 +88,54 @@ export class Input {
     for (const t of e.changedTouches) if (t.identifier === this.touch.id) { this.touch = null; return; }
   }
 
+  _onPointerDown(e) {
+    if (e.pointerType === 'touch' || e.button > 0) return;
+    this.mouse = { id: e.pointerId, x: e.clientX, y: e.clientY, fired: false };
+  }
+
+  _onPointerMove(e) {
+    const m = this.mouse;
+    if (!m || m.fired || e.pointerId !== m.id) return;
+    const dx = e.clientX - m.x, dy = e.clientY - m.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < this.swipeThreshold * 1.6) return;
+    m.fired = true;
+    if (Math.abs(dx) > Math.abs(dy)) this.emit(dx > 0 ? 'right' : 'left');
+    else this.emit(dy > 0 ? 'down' : 'up');
+  }
+
+  _onPointerUp(e) {
+    if (this.mouse && e.pointerId === this.mouse.id) this.mouse = null;
+  }
+
+  /** Gamepad: d-pad or left stick moves, A / Cross jumps, B / Circle slides, Start pauses. Call once per frame. */
+  pollGamepad() {
+    const pads = navigator.getGamepads?.();
+    if (!pads) return;
+    let gp = null;
+    for (const p of pads) if (p && p.connected) { gp = p; break; }
+    if (!gp) return;
+    const st = this.pad;
+    const b = (i) => !!gp.buttons[i]?.pressed;
+    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+    const x = b(14) || ax < -0.55 ? -1 : b(15) || ax > 0.55 ? 1 : 0;
+    const y = b(12) || ay < -0.55 ? -1 : b(13) || ay > 0.55 ? 1 : 0;
+    if (x !== st.x && x) this.emit(x < 0 ? 'left' : 'right');
+    if (y !== st.y && y) this.emit(y < 0 ? 'up' : 'down');
+    st.x = x; st.y = y;
+    const edge = (i, action) => { const on = b(i); if (on && !st.btn[i]) this.emit(action); st.btn[i] = on; };
+    edge(0, 'up'); edge(1, 'down'); edge(9, 'pause');
+  }
+
   dispose() {
     window.removeEventListener('keydown', this._onKey);
     this.target.removeEventListener('touchstart', this._onTouchStart);
     this.target.removeEventListener('touchmove', this._onTouchMove);
     this.target.removeEventListener('touchend', this._onTouchEnd);
     this.target.removeEventListener('touchcancel', this._onTouchEnd);
+    this.target.removeEventListener('pointerdown', this._onPointerDown);
+    this.target.removeEventListener('pointermove', this._onPointerMove);
+    this.target.removeEventListener('pointerup', this._onPointerUp);
+    this.target.removeEventListener('pointercancel', this._onPointerUp);
     this.listeners.clear();
   }
 }

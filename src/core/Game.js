@@ -5,6 +5,7 @@ import { LobbyScene } from './LobbyScene.js';
 import { Sfx } from './Sfx.js';
 import { renderCharacterThumbs } from './Thumbnails.js';
 import { setMaxAnisotropy } from './gfx.js';
+import { DEVICE } from './device.js';
 import { Player } from '../entities/Player.js';
 import { ParticleSystem } from '../entities/Particles.js';
 import { POWERUP_KINDS } from '../entities/Powerups.js';
@@ -27,8 +28,9 @@ export class Game {
     this.onEvent = null;         // (type, data) => void combo-up | combo-lost | near | milestone | powerup | shield-break
     this.onFxChange = null;      // (fx) => void         power-up timers, ~10 Hz
 
-    const isMobile = matchMedia('(pointer: coarse)').matches;
+    const isMobile = DEVICE.mobile;
     this.isMobile = isMobile;
+    this.lowEnd = DEVICE.lowEnd;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance', stencil: false });
     setMaxAnisotropy(Math.min(isMobile ? 4 : 8, this.renderer.capabilities.getMaxAnisotropy()));
     this.renderer.shadowMap.enabled = true;
@@ -129,8 +131,8 @@ export class Game {
   setQuality(mode) {
     this.quality = mode;
     const dpr = window.devicePixelRatio || 1;
-    this.maxPR = mode === 'low' ? 1 : mode === 'high' ? Math.min(dpr, 2) : Math.min(dpr, this.isMobile ? 1.5 : 2);
-    this.resScale = 1;
+    this.maxPR = mode === 'low' ? 1 : mode === 'high' ? Math.min(dpr, 2) : Math.min(dpr, this.lowEnd ? 1.25 : this.isMobile ? 1.5 : 2);
+    this.resScale = mode === 'auto' && this.lowEnd ? 0.85 : 1;   // weak devices start a notch lower instead of stuttering first
     this.env.setShadows(mode !== 'low');
     this.env.setEffects(mode !== 'low');
     this._applyPixelRatio();
@@ -442,6 +444,7 @@ export class Game {
 
   _loop() {
     const raw = this.clock.getDelta();
+    this.input.pollGamepad();
     const dt = Math.min(raw, 0.05); // clamp tab-switch spikes
     this._perf(raw);
 

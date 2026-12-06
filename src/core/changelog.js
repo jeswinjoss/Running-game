@@ -8,6 +8,17 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.7.0',
+    date: '2026-12-06',
+    title: 'Redesigned runners & works on every device',
+    items: [
+      { tag: 'new', text: 'All four runners are redesigned with their own build and new gear. The Explorer is a little taller with a leather vest, coiled whip and a red scarf. The Ranger is tall and lean with a leaf-cut mantle and a braid that swings out of the hood. The Scout is small and quick with an aviator cap, ear flaps and a swinging ponytail. The Relic hunter is broad with a moustache, a gem bandolier and a glowing lantern. Palettes are new too.' },
+      { tag: 'better', text: 'Switching runner is instant: each runner\'s gear is now built once and reused, and the runner models no longer carry unused texture data.' },
+      { tag: 'better', text: 'Better device detection: iPads with a keyboard, touch laptops and weaker phones are recognised, and weak devices start at a slightly lower resolution with a smaller shadow map so the first seconds stay smooth.' },
+      { tag: 'new', text: 'More ways to play: drag with a mouse or pen to swipe, or use a gamepad (d-pad or stick to move, A to jump, B to slide, Start to pause).' },
+    ],
+  },
+  {
     version: '4.6.0',
     date: '2026-12-02',
     title: 'Gem rings, a livelier runner & instant Play',
