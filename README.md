@@ -31,6 +31,14 @@ Add or change runners in `src/core/characters.js`. `gear` picks the accessory se
 ## Saving
 `src/core/store.js` keeps one localStorage key, reads it once and batches writes.
 
+## Wild Vines (5,000 - 9,000 points)
+Between the jungle and the Aurora Realm the path breaks into a chasm crossed on vines. Swipe up and keep the finger down (or hold Up / Space) to grab, release to let go.
+- `src/core/vineCourse.js` - pure logic (no three.js): where the chasm starts and ends, vine / pod / coin-arc planning, the pendulum and the launch. Unit-testable in Node.
+- `src/entities/Vines.js` - `VineSystem`: vine and thorn-pod visuals, the ground / swing / fly state machine, falls and the shield rescue.
+- `VINES` in `src/core/constants.js` holds every tunable (rope length, grab radius, vine spacing, speed cap, score per grab, chasm length limits).
+- The chasm length adapts: segments are decided as they are recycled, and the exit platform is placed when the projected score reaches `VINES.endScore`. Landing on it tops the score up to 9,000.
+- Test it quickly with `?score=4900` (jungle) in the URL.
+
 ## Worlds
 `WORLDS` in `src/core/constants.js` sets the score that opens each portal (Aurora Realm = 10,000). To test it quickly
 open the game with `?score=9900` (every run then starts with that score). World visuals live in
