@@ -5,6 +5,9 @@ import { VINES, TRACK, LANE_WIDTH } from './constants.js';
  *
  * Everything is expressed in "f": metres run along the track (Game.distance). Track segments are TRACK.segmentLength long
  * and their boundaries sit at multiples of it, so the chasm is `cS .. cE`, both multiples of a segment.
+ *
+ * The chasm is crossed row by row. A row ("step") has vines in two or three lanes, so there is always a neighbour to leap to
+ * sideways, and some gaps between rows hold a thorn pod in one lane and a coin arc in another.
  */
 
 const pick = (a) => a[(Math.random() * a.length) | 0];
@@ -20,9 +23,8 @@ export class VineCourse {
     this.endKnown = false;
     this.chasmEnd = 0;         // end of the segments flagged as chasm so far
     this.scoreAtS = 0;
-    this.vines = [];           // { f, lane, x, ... } in order
-    this.pods = [];
-    this.lastLane = 0;
+    this.steps = [];           // rows of vines: { f, lanes, index, vines, arc, pod }
+    this.vineCount = 0;
   }
 
   get active() { return this.phase === 'approach' || this.phase === 'active' || this.phase === 'finishing'; }
@@ -91,16 +93,22 @@ export class VineCourse {
     return f > this.cS - 45 && f < this.cE + 20;
   }
 
+  _lanes(first) {
+    if (first || Math.random() < VINES.threeLaneChance) return [0, -1, 1].sort(() => Math.random() - 0.5);
+    const omit = pick([-1, 0, 1]);
+    return [-1, 0, 1].filter((l) => l !== omit).sort(() => Math.random() - 0.5);
+  }
+
   /**
-   * Plan vines (and the thorn pods / coin arcs between them) up to f = horizon. Returns the new vines.
-   * Vines are only planned inside chasm that is already flagged, and once the end is known the last stretch is fitted
-   * evenly so the final vine is `endMargin` before the exit platform.
+   * Plan rows of vines (with their coin arc and thorn pod) up to f = horizon. Returns the new steps.
+   * Rows are only planned inside chasm that is already flagged, and once the end is known the last stretch is fitted
+   * evenly so the final row is `endMargin` before the exit platform.
    */
   plan(horizon) {
     const out = [];
     if (this.phase === 'idle' || this.phase === 'done') return out;
     for (let guard = 0; guard < 40; guard++) {
-      const prev = this.vines.length ? this.vines[this.vines.length - 1] : null;
+      const prev = this.steps.length ? this.steps[this.steps.length - 1] : null;
       let f;
       if (!prev) f = this.cS + VINES.firstVine;
       else if (this.endKnown) {
@@ -114,22 +122,29 @@ export class VineCourse {
       if (!this.endKnown && f > this.chasmEnd - 6) break;
       if (this.endKnown && f > this.cE - VINES.endMargin + 0.5) break;
 
-      let lane = this.lastLane;
-      if (prev && Math.random() < 0.35) lane = Math.max(-1, Math.min(1, lane + pick([-1, 1])));
-      const vine = { f, lane, x: lane * LANE_WIDTH, index: this.vines.length, spent: false };
+      const index = this.steps.length;
+      const lanes = this._lanes(!prev);
+      const step = { f, lanes, index, vines: [], arc: null, pod: null };
+      lanes.forEach((lane, k) => {
+        const jit = k > 0 ? (Math.random() * 2 - 1) * VINES.jitter : 0;
+        step.vines.push({
+          f: f + jit, lane, x: lane * LANE_WIDTH, step: index, id: this.vineCount++,
+          spent: false, theta: 0, omega: 0, phase: Math.random() * 6.28,
+        });
+      });
       if (prev) {
-        // between two vines: a coin arc, and sometimes a thorn pod hanging in the lane the runner starts the flight in
-        vine.arc = { from: prev.f, to: f, lane, fromLane: prev.lane };
-        if (this.vines.length >= 2 && prev.lane !== lane && Math.random() < 0.7) {
-          vine.pod = { f: prev.f + (f - prev.f) * 0.52, lane: prev.lane, x: prev.lane * LANE_WIDTH, y: 1.9 };
-        } else if (this.vines.length >= 2 && Math.random() < 0.4) {
-          const side = lane === 0 ? pick([-1, 1]) : -Math.sign(lane);
-          vine.pod = { f: prev.f + (f - prev.f) * 0.5, lane: side, x: side * LANE_WIDTH, y: 2.2, decor: true };
+        // coins along one lane's flight; a thorn pod in another lane the runner may be flying in
+        const arcLane = pick(lanes);
+        let fromLane = prev.lanes[0];
+        for (const l of prev.lanes) if (Math.abs(l - arcLane) < Math.abs(fromLane - arcLane)) fromLane = l;
+        step.arc = { from: prev.f, to: f, lane: arcLane, fromLane };
+        if (index >= 2 && Math.random() < 0.55) {
+          const cands = prev.lanes.filter((l) => l !== arcLane);
+          if (cands.length) { const pl = pick(cands); step.pod = { f: prev.f + (f - prev.f) * 0.52, lane: pl, x: pl * LANE_WIDTH, y: 3.6 }; }
         }
       }
-      this.lastLane = lane;
-      this.vines.push(vine);
-      out.push(vine);
+      this.steps.push(step);
+      out.push(step);
     }
     return out;
   }
@@ -142,23 +157,28 @@ export class VineCourse {
 export class Swing {
   constructor() { this.reset(); }
 
-  reset() { this.anchorF = 0; this.anchorY = 0; this.len = VINES.ropeLen; this.theta = 0; this.omega = 0; this.apex = false; }
+  reset() { this.anchorF = 0; this.anchorY = 0; this.len = VINES.ropeLen; this.theta = 0; this.omega = 0; this.apex = false; this.auto = false; }
 
   get handsF() { return this.anchorF + this.len * Math.sin(this.theta); }
   get handsY() { return this.anchorY - this.len * Math.cos(this.theta); }
   get vF() { return this.len * this.omega * Math.cos(this.theta); }
   get vY() { return this.len * this.omega * Math.sin(this.theta); }
 
-  /** Grab: hands are at (hf, hy) moving at (vf, vy); the rope takes over from there. */
+  /** Catch: hands are at (hf, hy) moving at (vf, vy); the rope takes over from there. */
   attach(anchorF, anchorY, hf, hy, vf, vy) {
-    this.anchorF = anchorF; this.anchorY = anchorY; this.apex = false;
+    this.anchorF = anchorF; this.anchorY = anchorY; this.apex = false; this.auto = false;
     const rx = hf - anchorF, ry = hy - anchorY;
     this.len = Math.min(VINES.ropeLen + 0.8, Math.max(5.5, Math.hypot(rx, ry)));
     this.theta = Math.atan2(rx, -ry);
     vf = Math.min(vf, VINES.maxEntry);
-    const w = (vf * Math.cos(this.theta) + vy * Math.sin(this.theta)) / this.len;
-    this.omega = Math.max(-VINES.maxOmega, Math.min(VINES.maxOmega, w));
-    if (this.omega < 0.4) this.omega = 0.4;     // always carried forward: the world never scrolls backwards
+    vy = Math.max(-10, Math.min(6, vy));      // a very high / fast arrival must not turn into a runaway swing
+    this.theta = Math.min(this.theta, 0.45);      // caught well ahead of the anchor: the hands are pulled back so there is a swing to ride
+    let w = (vf * Math.cos(this.theta) + vy * Math.sin(this.theta)) / this.len;
+    // every swing reaches a similar arc (between arcMin and arcMax): a fast arrival cannot run away, a slow one still carries
+    const energy = (a) => Math.sqrt(Math.max(0, 2 * VINES.gravity * this.len * (Math.cos(this.theta) - Math.cos(a)))) / this.len;
+    w = Math.min(w, energy(VINES.arcMax));
+    w = Math.max(w, energy(VINES.arcMin), 0.4);     // always carried forward: the world never scrolls backwards
+    this.omega = Math.min(w, VINES.maxOmega);
   }
 
   /** Advance; returns the forward distance the hands moved (>= 0). */
@@ -172,7 +192,8 @@ export class Swing {
       this.theta += this.omega * h;
       if (this.theta > VINES.maxAngle) { this.theta = VINES.maxAngle; if (this.omega > 0) this.omega = 0; }
     }
-    if (this.theta > 0.1 && this.omega <= 0.05) this.apex = true;   // reached the top: the vine lets go by itself
+    if (this.theta > VINES.autoRelease && this.omega > 0) this.auto = true;   // the right moment to let go
+    if (this.theta > 0.1 && this.omega <= 0.05) this.apex = true;             // reached the top: let go now
     let df = this.handsF - f0;
     if (df < 0) { this.anchorF += df; df = 0; }
     return df;
@@ -185,5 +206,15 @@ export class Swing {
       vf: Math.max(VINES.minFly, vf * VINES.boostMul + VINES.boostF),
       vy: vy * (vy > 0 ? 1.1 : 1) + VINES.boostY,
     };
+  }
+}
+
+/** A vine nobody is holding keeps swinging with whatever the runner left in it, and settles into a gentle sway. */
+export function stepFreeVine(v, dt) {
+  const len = VINES.ropeLen;
+  const n = dt > 1 / 90 ? 2 : 1, h = dt / n;
+  for (let i = 0; i < n; i++) {
+    v.omega += (-(VINES.gravity / len) * Math.sin(v.theta) - VINES.vineDamping * v.omega) * h;
+    v.theta += v.omega * h;
   }
 }

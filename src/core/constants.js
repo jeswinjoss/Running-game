@@ -100,18 +100,29 @@ export const VINES = {
   speedCap: 13,          // run speed (m/s) while the chasm is near, so the jump is readable
   rampIn: 140,           // metres before the chasm where the speed starts to come down (fully down 60 m before)
   rampOut: 0.4,          // m/s gained per metre after the exit platform
-  firstVine: 5,          // metres from the chasm edge to the first vine
-  gapMin: 10.5, gapMax: 12.5,   // metres between vines
-  endMargin: 7,          // the last vine is this far before the exit platform
+  firstVine: 5,          // metres from the chasm edge to the first row of vines
+  gapMin: 10.5, gapMax: 12.5,   // metres between rows of vines
+  endMargin: 7,          // the last row is this far before the exit platform
   minSegments: 4, maxSegments: 14, // chasm length limits, in track segments
   rateDefault: 30,       // expected points per metre inside the chasm (adapts to the player)
   lead: 235,             // metres between the trigger and the chasm (the track ahead is already built)
+  jitter: 1.2,           // side vines hang up to this far in front of / behind their row
+  threeLaneChance: 0.2,  // a row has vines in two lanes, sometimes in all three
   ropeLen: 7, restHandsY: 2.6, handsOffset: 1.75,
-  grabRadius: 2.6, grabLateral: 1.6, perfectRadius: 1.8,
+  // catching: jump (or fall) near a vine and the runner grabs it by itself
+  grabRadius: 3.2, grabLateral: 2.7, lateralWeight: 0.5, perfectDy: 0.8,
   gravity: 30, maxEntry: 13.5, maxOmega: 3.2, damping: 0.12, maxAngle: 1.25,
-  boostMul: 1.1, boostF: 2.5, boostY: 3, minFly: 4,
+  arcMin: 0.75, arcMax: 0.95,   // peak rope angle (rad) every swing is normalised to
+  autoRelease: 0.6,      // rope angle (rad) at which the vine lets go by itself ...
+  minHang: 0.35,         // ... but never before this many seconds of swing
+  leapMinHang: 0.15,     // a sideways leap is allowed this soon after a catch
+  boostMul: 1.1, boostF: 4, boostY: 3, minFly: 4,
+  leapSpeed: 11.5, leapLift: 7.5,   // a swipe is a firm push-off, even early in the swing
   fallY: -5,
+  // every vine is its own pendulum: it keeps swinging (damped) after the runner lets go, and sways gently at rest
+  vineDamping: 0.55, sway: 0.06,
   perMetre: 3,           // distance score multiplier while swinging over the chasm
   grabScore: 120, perfectScore: 80,
-  poolSize: 9, podPool: 9, drawAhead: 80,   // vines / pods drawn at once, and how far ahead they are planned
+  poolSize: 30, podPool: 12, drawAhead: 80,   // vines / pods drawn at once, and how far ahead they are planned
 };
+

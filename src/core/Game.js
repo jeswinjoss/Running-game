@@ -5,6 +5,7 @@ import { LobbyScene } from './LobbyScene.js';
 import { Sfx } from './Sfx.js';
 import { renderCharacterThumbs } from './Thumbnails.js';
 import { setMaxAnisotropy } from './gfx.js';
+import { DEVICE } from './device.js';
 import { Player } from '../entities/Player.js';
 import { ParticleSystem } from '../entities/Particles.js';
 import { POWERUP_KINDS } from '../entities/Powerups.js';
@@ -28,8 +29,9 @@ export class Game {
     this.onEvent = null;         // (type, data) => void combo-up | combo-lost | near | milestone | powerup | shield-break
     this.onFxChange = null;      // (fx) => void         power-up timers, ~10 Hz
 
-    const isMobile = matchMedia('(pointer: coarse)').matches;
+    const isMobile = DEVICE.mobile;
     this.isMobile = isMobile;
+    this.lowEnd = DEVICE.lowEnd;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance', stencil: false });
     setMaxAnisotropy(Math.min(isMobile ? 4 : 8, this.renderer.capabilities.getMaxAnisotropy()));
     this.renderer.shadowMap.enabled = true;
@@ -62,9 +64,10 @@ export class Game {
 
     this.input = new Input(canvas);
     this.input
-      .on('left', () => this.state === 'running' && this.player.moveLeft())
-      .on('right', () => this.state === 'running' && this.player.moveRight())
-      .on('up', () => this.state === 'running' && this.player.jump())
+      // on a vine, left / right / up leap to the next vine instead of changing lane / jumping
+      .on('left', () => this.state === 'running' && (this.vines.swinging ? this.vines.leap(this, -1) : this.player.moveLeft()))
+      .on('right', () => this.state === 'running' && (this.vines.swinging ? this.vines.leap(this, 1) : this.player.moveRight()))
+      .on('up', () => this.state === 'running' && (this.vines.swinging ? this.vines.leap(this, 0) : this.player.jump()))
       .on('down', () => this.state === 'running' && this.player.slide())
       .on('pause', () => this.togglePause());
 
@@ -124,7 +127,11 @@ export class Game {
     const v = this.vines.cb;
     v.zone = () => this._evt('vine-zone');
     v.grab = (vine, perfect) => this._vineGrab(vine, perfect);
-    v.release = () => { this.sfx.release(); this.cameraRig.kick(2); };
+    v.release = (r, dir) => {
+      this.sfx.release(); this.cameraRig.kick(dir ? 3 : 2);
+      const p = this.player.position;
+      this.particles.burst(p.x, p.y + 1.8, 0, 0xb8e86a, dir ? 14 : 8, 3, 0.45, -2, 0.5);
+    };
     v.hit = (pod) => this._vineHit(pod);
     v.fall = (kind) => this._vineFall(kind);
     v.route = () => this._vineRoute();
@@ -141,8 +148,8 @@ export class Game {
   setQuality(mode) {
     this.quality = mode;
     const dpr = window.devicePixelRatio || 1;
-    this.maxPR = mode === 'low' ? 1 : mode === 'high' ? Math.min(dpr, 2) : Math.min(dpr, this.isMobile ? 1.5 : 2);
-    this.resScale = 1;
+    this.maxPR = mode === 'low' ? 1 : mode === 'high' ? Math.min(dpr, 2) : Math.min(dpr, this.lowEnd ? 1.25 : this.isMobile ? 1.5 : 2);
+    this.resScale = mode === 'auto' && this.lowEnd ? 0.85 : 1;   // weak devices start a notch lower instead of stuttering first
     this.env.setShadows(mode !== 'low');
     this.env.setEffects(mode !== 'low');
     this._applyPixelRatio();
@@ -365,16 +372,16 @@ export class Game {
   }
 
   /** Grabbed a vine: points for the catch (more for a perfect one), a bump on the combo chain. */
-  _vineGrab(vine, perfect) {
-    this.stats.vines++;
-    this._bumpChain(perfect ? 3 : 2);
-    const pts = (VINES.grabScore + (perfect ? VINES.perfectScore : 0)) * this.mult * (this.fx.double > 0 ? 2 : 1);
+  _vineGrab(vine, perfect, fresh = true) {
+    if (fresh) this.stats.vines++;
+    if (fresh) this._bumpChain(perfect ? 3 : 2);
+    const pts = fresh ? (VINES.grabScore + (perfect ? VINES.perfectScore : 0)) * this.mult * (this.fx.double > 0 ? 2 : 1) : 0;
     this.scoreF += pts;
     const p = this.player.position;
     this.particles.burst(p.x, p.y + 1.8, 0, perfect ? 0xfff0a0 : 0xb8e86a, perfect ? 18 : 10, 3.2, 0.5, -1, 0.5);
     this.cameraRig.kick(perfect ? 3 : 2);
     this.sfx.grab();
-    this._evt('vine', { perfect, points: Math.round(pts) });
+    if (fresh) this._evt('vine', { perfect, points: Math.round(pts) });
   }
 
   /** A thorn pod hit the runner. */
@@ -500,6 +507,7 @@ export class Game {
 
   _loop() {
     const raw = this.clock.getDelta();
+    this.input.pollGamepad();
     const dt = Math.min(raw, 0.05); // clamp tab-switch spikes
     this._perf(raw);
 

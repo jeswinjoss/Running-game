@@ -8,15 +8,26 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.7.1',
+    date: '2026-12-06',
+    title: 'Wild Vines, rebuilt',
+    items: [
+      { tag: 'new', text: 'At 5,000 points the jungle path breaks into a chasm crossed on wild vines. Just jump: the runner catches the nearest vine by itself, no holding needed. The vine swings and lets go at the right moment, or swipe left or right on the vine to leap sideways to the vine in the next lane (swipe up to go straight on).' },
+      { tag: 'new', text: 'Every vine is its own pendulum. It sways at rest, swings with the runner while held, and keeps swinging, damped, after the runner lets go. Rows of two or three vines hang across the lanes, so there is always a neighbour to leap to.' },
+      { tag: 'new', text: 'Coin arcs run between the rows and glowing thorn pods hang in some flight paths: change lane or leap sideways to dodge them. Each row pays once, so hopping sideways cannot be farmed. At about 9,000 points the route returns, and the Aurora portal opens at 10,000.' },
+      { tag: 'better', text: 'Optimised: all ropes, knots, branches, leaves and pods are instanced meshes and the glow markers one Points object, so the whole section costs about eight draw calls instead of dozens. The chasm rock layers are only drawn while the section is on, and nothing spawns on the track around the gap.' },
+      { tag: 'better', text: 'Merged with the redesigned runners, device detection, mouse and gamepad controls of 4.7.0. A jump pressed a split second after running off an edge still counts, and the camera lifts while you hang.' },
+    ],
+  },
+  {
     version: '4.7.0',
     date: '2026-12-06',
-    title: 'Wild Vines',
+    title: 'Redesigned runners & works on every device',
     items: [
-      { tag: 'new', text: 'At 5,000 points the jungle path breaks into a chasm and wild vines hang over it. Swipe up to jump and keep your finger down (keyboard: hold Up / Space) to grab a vine, swing, then let go to fly to the next one. Lanes still matter: slide sideways in the air to line up with the next vine.' },
-      { tag: 'new', text: 'Collect coin arcs between the vines, grab vines cleanly for a perfect-catch bonus and a combo boost, and dodge glowing thorn pods hanging in the flight path. Falling short of a vine means falling into the chasm; a Shield will make a vine catch you once.' },
-      { tag: 'new', text: 'Around 9,000 points the route returns: swing onto the exit platform and you are back on the stone path (anything short of 9,000 is topped up). The Aurora portal still opens at 10,000.' },
-      { tag: 'better', text: 'A jump pressed a split second after running off an edge still counts, the runner has a hanging pose on the rope, and the speed eases down before the chasm so the first jump is readable.' },
-      { tag: 'better', text: 'Lean rendering for the new section: vines, pods and the abyss reuse shared geometry and materials, chasm segments hide their decor, and nothing spawns on the track around the gap.' },
+      { tag: 'new', text: 'All four runners are redesigned with their own build and new gear. The Explorer is a little taller with a leather vest, coiled whip and a red scarf. The Ranger is tall and lean with a leaf-cut mantle and a braid that swings out of the hood. The Scout is small and quick with an aviator cap, ear flaps and a swinging ponytail. The Relic hunter is broad with a moustache, a gem bandolier and a glowing lantern. Palettes are new too.' },
+      { tag: 'better', text: 'Switching runner is instant: each runner\'s gear is now built once and reused, and the runner models no longer carry unused texture data.' },
+      { tag: 'better', text: 'Better device detection: iPads with a keyboard, touch laptops and weaker phones are recognised, and weak devices start at a slightly lower resolution with a smaller shadow map so the first seconds stay smooth.' },
+      { tag: 'new', text: 'More ways to play: drag with a mouse or pen to swipe, or use a gamepad (d-pad or stick to move, A to jump, B to slide, Start to pause).' },
     ],
   },
   {
