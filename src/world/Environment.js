@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LANE_WIDTH, TRACK, PHASE_LENGTH } from '../core/constants.js';
+import { DEVICE } from '../core/device.js';
 import {
   makeStoneTexture, makeStoneBump, makeGrassTexture, makeGlowTexture, makeRayTexture, makeCrystalPathTexture, makeCloudTexture,
   makeAncientPathTexture, makeForestFloorTexture, PHASES_KINGDOM,
@@ -61,8 +62,8 @@ export class Environment {
     sun.position.set(-14, 24, 10);
     sun.target.position.set(0, 0, -6);
     sun.castShadow = true;
-    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-    sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);   // crisper shadow edges on desktop
+    const small = DEVICE.mobile || DEVICE.lowEnd;
+    sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);   // crisper shadow edges on desktop
     sun.shadow.radius = 2.5;
     const c = sun.shadow.camera;
     c.left = -16; c.right = 16; c.top = 22; c.bottom = -22;
