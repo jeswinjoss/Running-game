@@ -10,6 +10,7 @@ export const PLAYER = {
   jumpBuffer: 0.14,   // a jump pressed just before landing still counts
   slideBuffer: 0.2,
   jumpClearHeight: 0.6, // feet must be this high to clear a low barrier
+  coyote: 0.12,         // a jump pressed just after running off an edge still counts
 };
 
 export const TRACK = {
@@ -87,4 +88,30 @@ export const TRAP = {
   revealPerSpeed: 1.15, // seconds of warning, converted to metres by the current speed
   telegraph: 0.5,       // seconds between waking up and becoming dangerous
   floodHalfDepth: 1.4,  // the flood is a pool about 2.8 m long
+};
+
+/**
+ * Wild Vines (jungle, 5,000 -> 9,000 points). The path breaks into a chasm; swipe up to jump and HOLD to grab a vine,
+ * swing, let go to fly to the next one. After about 9,000 points the route returns; at 10,000 the Aurora portal opens.
+ */
+export const VINES = {
+  startScore: 5000,
+  endScore: 9000,
+  speedCap: 13,          // run speed (m/s) while the chasm is near, so the jump is readable
+  rampIn: 140,           // metres before the chasm where the speed starts to come down (fully down 60 m before)
+  rampOut: 0.4,          // m/s gained per metre after the exit platform
+  firstVine: 5,          // metres from the chasm edge to the first vine
+  gapMin: 10.5, gapMax: 12.5,   // metres between vines
+  endMargin: 7,          // the last vine is this far before the exit platform
+  minSegments: 4, maxSegments: 14, // chasm length limits, in track segments
+  rateDefault: 30,       // expected points per metre inside the chasm (adapts to the player)
+  lead: 235,             // metres between the trigger and the chasm (the track ahead is already built)
+  ropeLen: 7, restHandsY: 2.6, handsOffset: 1.75,
+  grabRadius: 2.6, grabLateral: 1.6, perfectRadius: 1.8,
+  gravity: 30, maxEntry: 13.5, maxOmega: 3.2, damping: 0.12, maxAngle: 1.25,
+  boostMul: 1.1, boostF: 2.5, boostY: 3, minFly: 4,
+  fallY: -5,
+  perMetre: 3,           // distance score multiplier while swinging over the chasm
+  grabScore: 120, perfectScore: 80,
+  poolSize: 9, podPool: 9, drawAhead: 80,   // vines / pods drawn at once, and how far ahead they are planned
 };

@@ -101,6 +101,9 @@ export class Sfx {
     this._tone({ f: 180, f2: 40, t: 0.5, type: 'sawtooth', vol: 0.35 });
     this.vibrate(120);
   }
+  // ---- Wild Vines ----
+  grab() { this._tone({ f: 330, f2: 540, t: 0.12, type: 'triangle', vol: 0.22 }); this._noise({ t: 0.1, vol: 0.1, freq: 1200 }); this.vibrate(12); }
+  release() { this._noise({ t: 0.25, vol: 0.14, freq: 2200 }); this._tone({ f: 420, f2: 760, t: 0.18, type: 'sine', vol: 0.16 }); }
   // ---- Ancient Kingdom traps ----
   rumble() { this._noise({ t: 0.5, vol: 0.2, freq: 140 }); this._tone({ f: 80, f2: 48, t: 0.5, type: 'sawtooth', vol: 0.12 }); }
   fire() { this._noise({ t: 0.7, vol: 0.24, freq: 1000 }); this._tone({ f: 200, f2: 90, t: 0.5, type: 'sawtooth', vol: 0.12 }); }

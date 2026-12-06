@@ -5,13 +5,13 @@ import { LobbyScene } from './LobbyScene.js';
 import { Sfx } from './Sfx.js';
 import { renderCharacterThumbs } from './Thumbnails.js';
 import { setMaxAnisotropy } from './gfx.js';
-import { DEVICE } from './device.js';
 import { Player } from '../entities/Player.js';
 import { ParticleSystem } from '../entities/Particles.js';
 import { POWERUP_KINDS } from '../entities/Powerups.js';
 import { Environment } from '../world/Environment.js';
 import { Spawner } from '../world/Spawner.js';
-import { RUN, SCORE, POWERUP, COMBO, MILESTONE_STEP, WORLDS, PORTAL_TIME } from './constants.js';
+import { VineSystem } from '../entities/Vines.js';
+import { RUN, SCORE, POWERUP, COMBO, MILESTONE_STEP, WORLDS, PORTAL_TIME, VINES } from './constants.js';
 
 const DEATH_TIME = 0.9; // seconds of slow-motion tumble before the Game over screen
 
@@ -28,9 +28,8 @@ export class Game {
     this.onEvent = null;         // (type, data) => void combo-up | combo-lost | near | milestone | powerup | shield-break
     this.onFxChange = null;      // (fx) => void         power-up timers, ~10 Hz
 
-    const isMobile = DEVICE.mobile;
+    const isMobile = matchMedia('(pointer: coarse)').matches;
     this.isMobile = isMobile;
-    this.lowEnd = DEVICE.lowEnd;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobile, powerPreference: 'high-performance', stencil: false });
     setMaxAnisotropy(Math.min(isMobile ? 4 : 8, this.renderer.capabilities.getMaxAnisotropy()));
     this.renderer.shadowMap.enabled = true;
@@ -50,6 +49,9 @@ export class Game {
 
     this.env = new Environment(this.scene);
     this.spawner = new Spawner(this.scene, this.env.shared, this.env.glowTex);
+    this.vines = new VineSystem(this.scene, this.env.glowTex, this.spawner.coins);   // Wild Vines (5,000 - 9,000 points)
+    // the track tells the vines when a recycled segment becomes a gap in the path
+    this.env.chasmAt = (fc) => this.vines.segmentChasm(fc, this.distance, this.scoreF);
     this.player = new Player();
     this.scene.add(this.player.group);
     this.cameraRig = new CameraRig(this.camera);
@@ -118,6 +120,14 @@ export class Game {
     // Ancient Kingdom hidden traps: they wake up (telegraph) as the runner approaches, then become dangerous
     this.spawner.obstacles.onReveal = (o) => this._trapReveal(o);
     this.spawner.obstacles.onArm = (o) => this._trapArm(o);
+    // Wild Vines
+    const v = this.vines.cb;
+    v.zone = () => this._evt('vine-zone');
+    v.grab = (vine, perfect) => this._vineGrab(vine, perfect);
+    v.release = () => { this.sfx.release(); this.cameraRig.kick(2); };
+    v.hit = (pod) => this._vineHit(pod);
+    v.fall = (kind) => this._vineFall(kind);
+    v.route = () => this._vineRoute();
   }
 
   /* ---------------------------- public API ---------------------------- */
@@ -131,8 +141,8 @@ export class Game {
   setQuality(mode) {
     this.quality = mode;
     const dpr = window.devicePixelRatio || 1;
-    this.maxPR = mode === 'low' ? 1 : mode === 'high' ? Math.min(dpr, 2) : Math.min(dpr, this.lowEnd ? 1.25 : this.isMobile ? 1.5 : 2);
-    this.resScale = mode === 'auto' && this.lowEnd ? 0.85 : 1;   // weak devices start a notch lower instead of stuttering first
+    this.maxPR = mode === 'low' ? 1 : mode === 'high' ? Math.min(dpr, 2) : Math.min(dpr, this.isMobile ? 1.5 : 2);
+    this.resScale = 1;
     this.env.setShadows(mode !== 'low');
     this.env.setEffects(mode !== 'low');
     this._applyPixelRatio();
@@ -217,7 +227,7 @@ export class Game {
     this.comboTimer = 0;
     this.mult = 1;
     this.fx = { shield: false, magnet: 0, double: 0, invuln: 0 };
-    this.stats = { coins: 0, distance: 0, near: 0, maxCombo: 1, powerups: 0, shieldSaves: 0, score: 0, world: 0 };
+    this.stats = { coins: 0, distance: 0, near: 0, maxCombo: 1, powerups: 0, shieldSaves: 0, score: 0, world: 0, vines: 0 };
     this.nextMilestone = MILESTONE_STEP;
     this.deathTimer = 0;
     this._overT = 0;
@@ -227,6 +237,8 @@ export class Game {
     this._shown = { score: -1, coins: -1, dist: -1, mult: -1 };
     if (this.world) this._setWorld(0, true);
     this.world = 0;
+    this.vines.reset();
+    this.env.clearChasm();
     this.spawner.reset();
     this.player.reset();
     this.particles.clear();
@@ -352,6 +364,49 @@ export class Game {
     if (!silent) this._evt('world', { index: w, name: WORLDS[w].name });
   }
 
+  /** Grabbed a vine: points for the catch (more for a perfect one), a bump on the combo chain. */
+  _vineGrab(vine, perfect) {
+    this.stats.vines++;
+    this._bumpChain(perfect ? 3 : 2);
+    const pts = (VINES.grabScore + (perfect ? VINES.perfectScore : 0)) * this.mult * (this.fx.double > 0 ? 2 : 1);
+    this.scoreF += pts;
+    const p = this.player.position;
+    this.particles.burst(p.x, p.y + 1.8, 0, perfect ? 0xfff0a0 : 0xb8e86a, perfect ? 18 : 10, 3.2, 0.5, -1, 0.5);
+    this.cameraRig.kick(perfect ? 3 : 2);
+    this.sfx.grab();
+    this._evt('vine', { perfect, points: Math.round(pts) });
+  }
+
+  /** A thorn pod hit the runner. */
+  _vineHit(pod) {
+    if (this.state !== 'running' || this.fx.invuln > 0) return;
+    if (this.fx.shield) {
+      this.vines.destroyPod(pod);
+      this._shieldSave(null, { x: pod.x, y: pod.y, z: 0 });
+    } else this._die();
+  }
+
+  /** Fell into the chasm or hit the cliff below the exit. A shield (or its short grace period) lets a vine catch the runner. */
+  _vineFall(kind) {
+    if (this.state !== 'running') return;
+    if ((this.fx.shield || this.fx.invuln > 0) && this.vines.rescue(this)) {
+      if (this.fx.shield) this._shieldSave(null, { x: this.player.position.x, y: this.player.height + 1, z: 0 });
+      else this.sfx.grab();
+      return;
+    }
+    this._die();
+  }
+
+  /** Landed on the exit platform: the route is back. Anything short of 9,000 is topped up. */
+  _vineRoute() {
+    const bonus = Math.max(0, VINES.endScore - this.scoreF);
+    this.scoreF += bonus;
+    this.cameraRig.kick(5);
+    this.sfx.milestone();
+    this.particles.burst(this.player.position.x, 1.2, 0, 0xffe27a, 30, 6, 0.9, -2, 0.6);
+    this._evt('route', { bonus: Math.round(bonus) });
+  }
+
   _onNear(n) {
     this.stats.near += n;
     this._bumpChain(COMBO.nearBonus * n);
@@ -361,15 +416,15 @@ export class Game {
     this._evt('near', n);
   }
 
-  _shieldSave(obstacle) {
+  _shieldSave(obstacle, pos = obstacle.group.position) {
     this.fx.shield = false;
     this.fx.invuln = 1.4;
     this.player.setShield(false);
     this.player.fx.shieldBreak();
     this.player.flicker = 1.4;
     this.stats.shieldSaves++;
-    this.spawner.obstacles.destroy(obstacle);
-    const g = obstacle.group.position;
+    if (obstacle) this.spawner.obstacles.destroy(obstacle);
+    const g = pos;
     this.particles.burst(g.x, 1.3, g.z, 0x66ccff, 30, 6, 0.8, -4, 0.6);
     this.particles.burst(g.x, 1.0, g.z, 0xb3a98a, 22, 5, 0.9, -9, 0.4);
     this.cameraRig.shake(0.55);
@@ -379,6 +434,7 @@ export class Game {
   }
 
   _die() {
+    this.vines.onDeath(this);
     if (this.portal > 0) { this.portal = 0; this._setWorld(this.portalTo); this._evt('portal-end'); }
     this.state = 'dying';
     this.deathTimer = 0;
@@ -444,7 +500,6 @@ export class Game {
 
   _loop() {
     const raw = this.clock.getDelta();
-    this.input.pollGamepad();
     const dt = Math.min(raw, 0.05); // clamp tab-switch spikes
     this._perf(raw);
 
@@ -504,13 +559,18 @@ export class Game {
     const running = this.state === 'running';
     const dying = this.state === 'dying';
     let travel = 0;
-    if (running) travel = this.speed * dt;
-    else if (dying) { const k = Math.max(0, 1 - this.deathTimer / DEATH_TIME); travel = this.speed * dt * k * k; } // world coasts to a halt
+    if (running) {
+      // Wild Vines may take over the scrolling (swinging / flying) or end the run (fell, thorn pod)
+      const vr = this.vines.update(dt, this);
+      this.env.setVinesActive(this.vines.course.active);
+      if (this.state !== 'running') travel = 0;
+      else travel = vr ? vr.travel : this.speed * dt;
+    } else if (dying) { const k = Math.max(0, 1 - this.deathTimer / DEATH_TIME); travel = this.speed * dt * k * k; } // world coasts to a halt
 
     this.env.update(travel, dt, this.distance, this.camera);
     this.renderer.toneMappingExposure = this.env.exposure;   // lifted at night so the track stays readable
 
-    if (running) {
+    if (running && this.state === 'running') {
       const fx = this.fx;
       if (fx.magnet > 0) fx.magnet = Math.max(0, fx.magnet - dt);
       if (fx.double > 0) fx.double = Math.max(0, fx.double - dt);
@@ -527,10 +587,11 @@ export class Game {
 
       const { hit, near } = this.spawner.update(dt, travel, this.player, {
         speedRatio, speed: this.speed, distance: this.distance, magnet: fx.magnet > 0, ignoreHits: fx.invuln > 0,
+        blockSpawn: this.vines.blocksPatterns(this.distance + 112),
       });
       if (near) this._onNear(near);
 
-      if (hit) {
+      if (hit && this.state === 'running') {
         if (fx.shield) this._shieldSave(hit);
         else this._die();
       }
@@ -541,10 +602,11 @@ export class Game {
       }
 
       if (this.state === 'running') {
+        this.scoreF += travel * SCORE.perMetre * (fx.double > 0 ? 2 : 1) * this.vines.scoreMul(this.distance);
         this.distance += travel;
-        this.scoreF += travel * SCORE.perMetre * (fx.double > 0 ? 2 : 1);
-        this.speed = Math.min(RUN.maxSpeed, RUN.baseSpeed + this.distance * RUN.speedPerDistance);
-        if (this.portal === 0) { const tw = this._targetWorld(); if (tw > this.world) this._beginPortal(tw); }
+        this.vines.sync(this.distance, dt, this.player);
+        this.speed = Math.min(RUN.maxSpeed, RUN.baseSpeed + this.distance * RUN.speedPerDistance, this.vines.speedCap(this.distance));
+        if (this.portal === 0 && !this.vines.blocksPortal()) { const tw = this._targetWorld(); if (tw > this.world) this._beginPortal(tw); }
         while (this.distance >= this.nextMilestone) {
           this.scoreF += SCORE.milestone;
           this._evt('milestone', this.nextMilestone);
@@ -589,6 +651,7 @@ export class Game {
     this.input.dispose();
     this.player.dispose();
     this.spawner.dispose();
+    this.vines.dispose();
     this.particles.dispose();
     this.lobby.dispose();
     this.env.dispose();

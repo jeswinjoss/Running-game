@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { Character } from '../entities/Character.js';
-import { DEVICE } from './device.js';
 import { ParticleSystem } from '../entities/Particles.js';
 import {
   makeStoneTexture, makeGrassTexture, makeGlowTexture, makeRayTexture, makeRuneTexture,
@@ -47,7 +46,7 @@ export class LobbyScene {
     this.nextWave = 3.5;
     this.ringPulse = 0;
     this.layout = { camX: -1.3, camY: 2.2, camZ: 9.2, lookY: 1.85, fov: 32, shift: 1 };
-    this.isMobile = DEVICE.mobile;
+    this.isMobile = matchMedia('(pointer: coarse)').matches;
 
     this.phase = samplePhase(0.27, createPhaseState()); // held "dusk" look
     this._buildAtmosphere();
