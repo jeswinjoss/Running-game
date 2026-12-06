@@ -20,6 +20,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
  * Animation is purely procedural: setMode() picks a target pose each frame and every joint is
  * damped towards it, so mode changes blend smoothly. Gear is rebuilt only when the gear type changes.
  *
+ * Gear is built once per kind and then cached: switching runner just shows / hides the cached meshes (no geometry is
+ *  rebuilt, re-uploaded or garbage-collected when the player flips through the Characters menu or the lobby arrows).
+ *
  * Rendering (v4.6):
  *  - Parts are BATCHED: every part that shares a pivot, a material and a shadow flag is merged into one mesh when the
  *    model is built, and so are their ink outlines. The runner went from ~125 draw calls to about 45, which matters in the
@@ -83,11 +86,13 @@ export class Character {
     POSE_KEYS.forEach((k) => { this.p[k] = 0; this._T[k] = 0; });
     this._geo = [];
     this._mat = [];
-    this._gearGeo = [];
-    this._gearMeshes = [];           // merged gear meshes (they hang on the body pivots, not on the gear mounts)
+    this._gearGeo = [];              // every gear geometry ever built (disposed together)
+    this._gearMeshes = [];           // merged gear meshes of the gear being built (they hang on the body pivots, not on the gear mounts)
+    this._gearSets = {};             // gear kind -> { nodes, outlines, scarf, cape }: built once, then shown / hidden
+    this._gearSet = null;            // the visible one
     this._queue = null;              // parts waiting to be merged (see _part / _flush)
     this._outlines = [];             // merged inverted-hull outline meshes of the body
-    this._gearOutlines = [];         // ...and of the swappable gear
+    this._gearOutlines = [];         // ...and of the gear being built
     this._outlinesOn = true;
     this.scarf = [];
     this.cape = [];
@@ -147,6 +152,7 @@ export class Character {
         list.push(og);
       }
       it.geometry.applyMatrix4(it.matrix);
+      it.geometry.deleteAttribute('uv');                         // nothing in the runner is textured: uvs are dead weight in memory and vertex fetch
       bakeShade(it.geometry, it.ao);
       const key = `${it.parent.id}|${it.material.id}|${it.shadow ? 1 : 0}`;
       let g = groups.get(key);
@@ -159,7 +165,7 @@ export class Character {
       const mesh = new THREE.Mesh(geo, material);
       mesh.castShadow = shadow;
       mesh.matrixAutoUpdate = false;
-      if (outlineMesh) { mesh.visible = this._outlinesOn; outlineSink.push(mesh); }
+      if (outlineMesh) { mesh.visible = this._outlinesOn; mesh.userData.outline = true; outlineSink.push(mesh); }
       if (gear) this._gearMeshes.push(mesh);
       parent.add(mesh);
       geoSink.push(geo);
@@ -323,26 +329,33 @@ export class Character {
 
   /* ----------------------------- gear ----------------------------- */
 
-  _clearGear() {
-    this._gearGeo.forEach((g) => g.dispose());
-    this._gearGeo = [];
-    this._gearOutlines = [];
-    for (const m of this._gearMeshes) m.parent?.remove(m);
-    this._gearMeshes = [];
-    this.gearHead.clear();
-    this.gearBody.clear();
-    this.gearArmL.clear();
-    this.gearArmR.clear();
-    this.scarf = [];
-    this.cape = [];
-  }
-
+  /** Show the gear of `kind`, building it the first time it is needed and hiding the previous one. */
   _buildGear(kind) {
+    const prev = this._gearSet;
+    if (prev) for (const n of prev.nodes) n.visible = false;
+    let set = this._gearSets[kind];
+    if (!set) {
+      const mounts = [this.gearHead, this.gearBody, this.gearArmL, this.gearArmR];
+      const before = mounts.map((g) => g.children.length);
+      this._gearMeshes = [];
+      this._gearOutlines = [];
+      this.scarf = [];
+      this.cape = [];
+      this._queue = [];
+      const build = { ranger: this._gearRanger, scout: this._gearScout, relic: this._gearRelic }[kind] || this._gearExplorer;
+      build.call(this);
+      this._flush(true);
+      const nodes = this._gearMeshes.slice();
+      mounts.forEach((g, i) => { for (let k = before[i]; k < g.children.length; k++) nodes.push(g.children[k]); });   // cloth pivots
+      set = this._gearSets[kind] = { nodes, outlines: this._gearOutlines, scarf: this.scarf, cape: this.cape };
+      this._gearMeshes = [];
+    }
     this.gear = kind;
-    this._queue = [];
-    const build = { ranger: this._gearRanger, scout: this._gearScout, relic: this._gearRelic }[kind] || this._gearExplorer;
-    build.call(this);
-    this._flush(true);
+    this._gearSet = set;
+    this._gearOutlines = set.outlines;
+    this.scarf = set.scarf;
+    this.cape = set.cape;
+    for (const n of set.nodes) n.visible = n.userData.outline ? this._outlinesOn : true;
   }
 
   _gearExplorer() {
@@ -505,15 +518,15 @@ export class Character {
     }
     if (c.hair !== undefined) m.hair.color.set(c.hair);
     const gear = c.gear || 'explorer';
-    if (gear !== this.gear) { this._clearGear(); this._buildGear(gear); }
+    if (gear !== this.gear) this._buildGear(gear);
   }
 
   /** Toggle the ink outline (it doubles the draw calls of every part, so slow devices turn it off). */
   setOutlines(on) {
     if (!this._outline || on === this._outlinesOn) return;
     this._outlinesOn = on;
+    for (const set of Object.values(this._gearSets)) for (const o of set.outlines) o.visible = on && set === this._gearSet;
     for (const o of this._outlines) o.visible = on;
-    for (const o of this._gearOutlines) o.visible = on;
   }
 
   setMode(mode) { this.mode = mode; }
@@ -685,6 +698,7 @@ export class Character {
   dispose() {
     this._geo.forEach((g) => g.dispose());
     this._gearGeo.forEach((g) => g.dispose());
+    this._gearSets = {}; this._gearSet = null;
     this._mat.forEach((m) => m.dispose());
   }
 }
