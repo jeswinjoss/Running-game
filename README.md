@@ -1,4 +1,4 @@
-# Temple Runner v4.7.0
+# Temple Runner v4.7.1
 
 Endless jungle-temple runner built with three.js + Vite.
 
@@ -32,9 +32,9 @@ Add or change runners in `src/core/characters.js`. `gear` picks the accessory se
 `src/core/store.js` keeps one localStorage key, reads it once and batches writes.
 
 ## Wild Vines (5,000 - 9,000 points)
-Between the jungle and the Aurora Realm the path breaks into a chasm crossed on vines. Swipe up and keep the finger down (or hold Up / Space) to grab, release to let go.
+Between the jungle and the Aurora Realm the path breaks into a chasm crossed on vines. Jump and the runner catches a vine by itself; the vine swings and lets go at the right moment, or swipe left / right on it to leap to the vine in the next lane (up = straight on). Every vine is its own pendulum.
 - `src/core/vineCourse.js` - pure logic (no three.js): where the chasm starts and ends, vine / pod / coin-arc planning, the pendulum and the launch. Unit-testable in Node.
-- `src/entities/Vines.js` - `VineSystem`: vine and thorn-pod visuals, the ground / swing / fly state machine, falls and the shield rescue.
+- `src/entities/Vines.js` - `VineSystem`: instanced vine / pod visuals (about eight draw calls in total), auto-catch, the ground / swing / fly state machine, sideways leaps, falls and the shield rescue.
 - `VINES` in `src/core/constants.js` holds every tunable (rope length, grab radius, vine spacing, speed cap, score per grab, chasm length limits).
 - The chasm length adapts: segments are decided as they are recycled, and the exit platform is placed when the projected score reaches `VINES.endScore`. Landing on it tops the score up to 9,000.
 - Test it quickly with `?score=4900` (jungle) in the URL.
