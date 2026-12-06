@@ -40,7 +40,8 @@ const MIN_SHADOW_RADIUS = 0.14;   // parts smaller than this (eyes, buckles, fin
 const AO_DEFAULT = 0.42;           // strength of the baked underside darkening
 const WHITE = new THREE.Color(0xffffff), RED = new THREE.Color(0xff5a4a), DARK_EYE = new THREE.Color(0x120a06);
 const _q = new THREE.Quaternion(), _eu = new THREE.Euler(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
-const DEFAULT_SKIN = { gear: 'explorer', shirt: 0xc2562c, pants: 0x3b4a63, hat: 0x7a5a33, pack: 0x4f6b3a, skin: 0xe0ac80, accent: 0xf0c348, hair: 0x3a2417 };
+const DEFAULT_BUILD = { h: 1, w: 1, head: 1 };   // per-runner proportions: height, width / depth, head size
+const DEFAULT_SKIN = { gear: 'explorer', build: DEFAULT_BUILD, shirt: 0xc2562c, pants: 0x3b4a63, hat: 0x7a5a33, pack: 0x4f6b3a, skin: 0xe0ac80, accent: 0xf0c348, hair: 0x3a2417 };
 
 const POSE_KEYS = [
   'rootX', 'rootY', 'bodyY', 'lean', 'twist', 'roll', 'headX', 'headY', 'breath',
@@ -227,7 +228,8 @@ export class Character {
     };
     this._setRim(c.accent);
 
-    this.body = this._pivot(this.root, 0, BODY_Y);
+    this.fig = this._pivot(this.root, 0, 0);          // scales the whole figure about the feet: a runner's build never moves the ground contact
+    this.body = this._pivot(this.fig, 0, BODY_Y);
     this.torso = this._pivot(this.body, 0, 0.02);
     this._queue = [];
 
@@ -319,7 +321,14 @@ export class Character {
     this.gearArmR = this._pivot(this.elbowR, 0, 0);
     for (const g of [this.gearHead, this.gearBody, this.gearArmL, this.gearArmR]) g.userData.flat = true;   // identity mounts: see _part
     this._flush(false);
+    this._applyBuild(c.build);
     this._buildGear(c.gear || 'explorer');
+  }
+
+  _applyBuild(b) {
+    const k = { ...DEFAULT_BUILD, ...b };
+    this.fig.scale.set(k.w, k.h, k.w);
+    this.head.scale.setScalar(k.head);
   }
 
   /** Rim light colour: the runner's accent, washed towards white so it reads as light rather than paint. */
@@ -394,6 +403,12 @@ export class Character {
     }
     // wrapped wrists
     for (const A of [this.gearArmL, this.gearArmR]) this._part(A, new THREE.TorusGeometry(0.106, 0.012, 6, 14), m.accent, { y: -0.3, rx: Math.PI / 2, outline: false, shadow: false });
+    // open leather vest over the shirt, a coiled whip on the hip and a day of stubble
+    for (const s of [-1, 1]) this._part(B, new RoundedBoxGeometry(0.2, 0.56, 0.05, 2, 0.02), m.leather, { x: s * 0.17, y: 0.54, z: -0.232, rz: s * -0.06, outline: false });
+    this._part(B, new THREE.TorusGeometry(0.1, 0.022, 6, 14), m.leather, { x: 0.33, y: 0.0, z: -0.04, ry: Math.PI / 2, outline: false });
+    this._part(B, new THREE.TorusGeometry(0.082, 0.02, 6, 14), m.leather, { x: 0.345, y: 0.0, z: -0.04, ry: Math.PI / 2, outline: false, shadow: false });
+    this._part(B, new THREE.CylinderGeometry(0.022, 0.016, 0.17, 6), m.leather, { x: 0.33, y: -0.12, z: -0.02, rx: 0.25, outline: false, shadow: false });
+    this._part(H, new THREE.SphereGeometry(0.2, 10, 8), m.hair, { y: -0.2, z: -0.17, sy: 0.5, sz: 0.55, outline: false, shadow: false });
   }
 
   _gearRanger() {
@@ -428,6 +443,18 @@ export class Character {
     this._part(B, new THREE.BoxGeometry(0.1, 0.03, 0.035), m.gold, { x: -0.3, y: 0.1, z: 0.12, outline: false, shadow: false, ao: 0 });
     // bracer stripes
     for (const A of [this.gearArmL, this.gearArmR]) for (const y of [-0.2, -0.3]) this._part(A, new THREE.TorusGeometry(0.108, 0.01, 6, 14), m.accent, { y, rx: Math.PI / 2, outline: false, shadow: false });
+    // leaf-cut hem on the mantle, an archer's guard on the bow arm and a braid that swings out of the hood
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      this._part(B, new THREE.ConeGeometry(0.06, 0.17, 4), m.hood, { x: Math.sin(a) * 0.5, y: 0.62, z: Math.cos(a) * 0.425, rx: Math.PI, ry: a, outline: false, shadow: false });
+    }
+    this._part(this.gearArmL, new THREE.CylinderGeometry(0.115, 0.1, 0.22, 10), m.leather, { y: -0.17, outline: false });
+    let braid = this._pivot(H, 0, -0.12, 0.42);
+    for (let i = 0; i < 3; i++) {
+      this._part(braid, new THREE.CapsuleGeometry(0.058 - i * 0.01, 0.1, 4, 8), m.hair, { y: -0.09, outline: false, shadow: false, ao: 0.3 });
+      this.scarf.push(braid);
+      braid = this._pivot(braid, 0, -0.17, 0);
+    }
   }
 
   _gearScout() {
@@ -463,6 +490,14 @@ export class Character {
     this._part(B, new THREE.TorusGeometry(0.05, 0.012, 6, 14), m.gold, { x: 0.17, y: 0.38, z: -0.215, outline: false, shadow: false });
     this._part(B, new THREE.CylinderGeometry(0.045, 0.045, 0.01, 12), m.lens, { x: 0.17, y: 0.38, z: -0.215, rx: Math.PI / 2, outline: false, shadow: false });
     this._part(this.gearArmL, new THREE.TorusGeometry(0.1, 0.018, 6, 14), m.gold, { y: -0.31, rx: Math.PI / 2, outline: false, shadow: false });
+    // aviator ear flaps and a ponytail that whips out behind the cap
+    for (const s of [-1, 1]) this._part(H, new RoundedBoxGeometry(0.06, 0.17, 0.15, 2, 0.02), m.hat, { x: s * 0.335, y: 0.02, z: -0.01, rz: s * -0.12, outline: false });
+    let tail = this._pivot(H, 0, 0.06, 0.33);
+    for (let i = 0; i < 3; i++) {
+      this._part(tail, new THREE.CapsuleGeometry(0.07 - i * 0.014, 0.08, 4, 8), m.hair, { y: -0.08, outline: false, shadow: false, ao: 0.3 });
+      this.scarf.push(tail);
+      tail = this._pivot(tail, 0, -0.15, 0);
+    }
   }
 
   _gearRelic() {
@@ -500,6 +535,16 @@ export class Character {
       this._part(A, new THREE.CylinderGeometry(0.112, 0.105, 0.17, 12), m.gold, { y: -0.2 });
       this._part(A, new THREE.SphereGeometry(0.03, 8, 6), m.glow, { y: -0.2, z: -0.11, outline: false, shadow: false, ao: 0 });
     }
+    // a big moustache and mutton-chops, a gem bandolier across the chest and a lantern on the belt
+    for (const s of [-1, 1]) {
+      this._part(H, new THREE.SphereGeometry(0.055, 8, 6), m.hair, { x: s * 0.058, y: -0.072, z: -0.312, sx: 1.55, sy: 0.55, sz: 0.6, rz: s * 0.25, outline: false, shadow: false, ao: 0.2 });
+      this._part(H, new THREE.BoxGeometry(0.05, 0.17, 0.07), m.hair, { x: s * 0.298, y: -0.06, z: -0.1, outline: false, shadow: false, ao: 0.2 });
+    }
+    this._part(B, new THREE.BoxGeometry(0.07, 0.85, 0.03), m.leather, { y: 0.55, z: -0.205, rz: -0.55, outline: false });
+    for (const t of [-0.26, 0, 0.26]) this._part(B, new THREE.SphereGeometry(0.035, 8, 6), m.glow, { x: 0.523 * t, y: 0.55 + 0.85 * t, z: -0.232, outline: false, shadow: false, ao: 0 });
+    this._part(B, new THREE.CylinderGeometry(0.07, 0.07, 0.13, 10), m.gold, { x: -0.32, y: -0.02, z: 0.2, outline: false });
+    this._part(B, new THREE.SphereGeometry(0.06, 8, 6), m.glow, { x: -0.32, y: -0.02, z: 0.2, outline: false, shadow: false, ao: 0 });
+    this._part(B, new THREE.TorusGeometry(0.05, 0.012, 6, 10, Math.PI), m.gold, { x: -0.32, y: 0.07, z: 0.2, outline: false, shadow: false });
   }
 
   /* ----------------------------- API ----------------------------- */
@@ -517,6 +562,7 @@ export class Character {
       this._setRim(c.accent);
     }
     if (c.hair !== undefined) m.hair.color.set(c.hair);
+    this._applyBuild(c.build);
     const gear = c.gear || 'explorer';
     if (gear !== this.gear) this._buildGear(gear);
   }
