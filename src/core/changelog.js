@@ -8,6 +8,20 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.7.2',
+    date: '2026-12-07',
+    title: 'Wild Vines, reworked',
+    items: [
+      { tag: 'new', text: 'The vine swing is rebuilt from the ground up. A few metres before the chasm the runner is launched to the first vine (no precise jump needed), then swings, lets go and flies to the next row. Every flight is aimed, so a vine is always caught: you can no longer miss and fall, and the chain of vines never runs out before the route returns.' },
+      { tag: 'new', text: 'Perfect releases: when the vine glows green, tap (or swipe up, or press Up / Space) to let go. A Perfect release adds a bonus that grows with your streak and sends you flying a little faster. Letting the vine go by itself still works and pays the normal score.' },
+      { tag: 'new', text: 'Choose your lane: every row now has a vine in all three lanes, perfectly lined up. Swipe left or right on a vine to let go towards that lane, or in mid-air to change the vine you are heading for. A glowing ring shows where you will grab next, and the vine swings out to meet you.' },
+      { tag: 'new', text: 'Golden vines pay extra and have a trail of coins along their swing. Pick your lane to collect them.' },
+      { tag: 'fixed', text: 'No obstacles while you swing: the thorn pods are gone and nothing else can hit you anywhere on the vines. Obstacles are also kept off the track around the chasm.' },
+      { tag: 'fixed', text: 'Proper alignment: the rope now stays anchored to its branch instead of sliding while you swing, the runner is centred under the vine, hangs along the rope and reaches for the next one in flight.' },
+      { tag: 'fixed', text: 'Smoother swing: the world scrolls with the pendulum at a steady rhythm, the speed drop before the chasm is gentler, and the vine list is pruned as you go so the section stays light however long it lasts.' },
+    ],
+  },
+  {
     version: '4.7.1',
     date: '2026-12-06',
     title: 'Wild Vines, rebuilt',

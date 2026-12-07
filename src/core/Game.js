@@ -64,10 +64,11 @@ export class Game {
 
     this.input = new Input(canvas);
     this.input
-      // on a vine, left / right / up leap to the next vine instead of changing lane / jumping
-      .on('left', () => this.state === 'running' && (this.vines.swinging ? this.vines.leap(this, -1) : this.player.moveLeft()))
-      .on('right', () => this.state === 'running' && (this.vines.swinging ? this.vines.leap(this, 1) : this.player.moveRight()))
-      .on('up', () => this.state === 'running' && (this.vines.swinging ? this.vines.leap(this, 0) : this.player.jump()))
+      // on the vines left / right / up / tap steer the swing (let go, change lane); everywhere else they are the normal controls
+      .on('left', () => this._control(-1))
+      .on('right', () => this._control(1))
+      .on('up', () => this._control(0))
+      .on('tap', () => { if (this.state === 'running' && this.vines.busy) this.vines.input(this, 0); })
       .on('down', () => this.state === 'running' && this.player.slide())
       .on('pause', () => this.togglePause());
 
@@ -126,15 +127,20 @@ export class Game {
     // Wild Vines
     const v = this.vines.cb;
     v.zone = () => this._evt('vine-zone');
-    v.grab = (vine, perfect) => this._vineGrab(vine, perfect);
-    v.release = (r, dir) => {
-      this.sfx.release(); this.cameraRig.kick(dir ? 3 : 2);
-      const p = this.player.position;
-      this.particles.burst(p.x, p.y + 1.8, 0, 0xb8e86a, dir ? 14 : 8, 3, 0.45, -2, 0.5);
-    };
-    v.hit = (pod) => this._vineHit(pod);
+    v.grab = (vine, info) => this._vineGrab(vine, info);
+    v.release = (info) => this._vineRelease(info);
+    v.sweet = (on) => { if (on) this.sfx.sweet(); this._evt('vine-sweet', on); };
     v.fall = (kind) => this._vineFall(kind);
     v.route = () => this._vineRoute();
+  }
+
+  /** One control press: on the vines it steers the swing, otherwise it is the normal lane change / jump. dir: -1 left, 1 right, 0 up. */
+  _control(dir) {
+    if (this.state !== 'running') return;
+    if (this.vines.busy && this.vines.input(this, dir)) return;
+    if (dir < 0) this.player.moveLeft();
+    else if (dir > 0) this.player.moveRight();
+    else this.player.jump();
   }
 
   /* ---------------------------- public API ---------------------------- */
@@ -234,7 +240,7 @@ export class Game {
     this.comboTimer = 0;
     this.mult = 1;
     this.fx = { shield: false, magnet: 0, double: 0, invuln: 0 };
-    this.stats = { coins: 0, distance: 0, near: 0, maxCombo: 1, powerups: 0, shieldSaves: 0, score: 0, world: 0, vines: 0 };
+    this.stats = { coins: 0, distance: 0, near: 0, maxCombo: 1, powerups: 0, shieldSaves: 0, score: 0, world: 0, vines: 0, perfect: 0 };
     this.nextMilestone = MILESTONE_STEP;
     this.deathTimer = 0;
     this._overT = 0;
@@ -371,36 +377,42 @@ export class Game {
     if (!silent) this._evt('world', { index: w, name: WORLDS[w].name });
   }
 
-  /** Grabbed a vine: points for the catch (more for a perfect one), a bump on the combo chain. */
-  _vineGrab(vine, perfect, fresh = true) {
-    if (fresh) this.stats.vines++;
-    if (fresh) this._bumpChain(perfect ? 3 : 2);
-    const pts = fresh ? (VINES.grabScore + (perfect ? VINES.perfectScore : 0)) * this.mult * (this.fx.double > 0 ? 2 : 1) : 0;
-    this.scoreF += pts;
+  /** The runner took hold of a vine: points for the catch, a golden vine pays extra, and the combo chain grows. */
+  _vineGrab(vine, info) {
     const p = this.player.position;
-    this.particles.burst(p.x, p.y + 1.8, 0, perfect ? 0xfff0a0 : 0xb8e86a, perfect ? 18 : 10, 3.2, 0.5, -1, 0.5);
-    this.cameraRig.kick(perfect ? 3 : 2);
+    const dbl = this.fx.double > 0 ? 2 : 1;
+    let pts = 0;
+    if (info.fresh) {
+      this.stats.vines++;
+      this._bumpChain(info.gold ? 3 : 1);
+      pts = (VINES.grabScore + (info.gold ? VINES.goldScore : 0)) * this.mult * dbl;
+      this.scoreF += pts;
+    }
+    this.particles.burst(p.x, p.y + 1.8, 0, info.gold ? 0xffd24a : 0xb8e86a, info.gold ? 26 : 10, 3.2, 0.5, -1, 0.5);
+    this.cameraRig.kick(info.gold ? 4 : 2);
     this.sfx.grab();
-    if (fresh) this._evt('vine', { perfect, points: Math.round(pts) });
+    if (info.gold && info.fresh) this._evt('vine', { kind: 'gold', points: Math.round(pts) });
   }
 
-  /** A thorn pod hit the runner. */
-  _vineHit(pod) {
-    if (this.state !== 'running' || this.fx.invuln > 0) return;
-    if (this.fx.shield) {
-      this.vines.destroyPod(pod);
-      this._shieldSave(null, { x: pod.x, y: pod.y, z: 0 });
-    } else this._die();
+  /** The runner let go: a PERFECT release (tap / swipe inside the glowing window) pays a bonus that grows with the streak. */
+  _vineRelease(info) {
+    const p = this.player.position;
+    this.sfx.release();
+    this.cameraRig.kick(info.perfect ? 4 : info.manual ? 2.5 : 1.5);
+    this.particles.burst(p.x, p.y + 1.8, 0, info.perfect ? 0xfff0a0 : 0xb8e86a, info.perfect ? 20 : 8, 3.4, 0.5, -2, 0.5);
+    if (!info.perfect) return;
+    this.stats.perfect++;
+    this._bumpChain(2);
+    const pts = (VINES.perfectScore + Math.min(info.streak, 5) * VINES.streakScore) * this.mult * (this.fx.double > 0 ? 2 : 1);
+    this.scoreF += pts;
+    this.sfx.perfect(info.streak);
+    this._evt('vine', { kind: 'perfect', points: Math.round(pts), streak: info.streak });
   }
 
-  /** Fell into the chasm or hit the cliff below the exit. A shield (or its short grace period) lets a vine catch the runner. */
+  /** Safety net: the scripted flights cannot miss, but if the runner ever ends up below the chasm edge a vine catches them (shield or not). */
   _vineFall(kind) {
     if (this.state !== 'running') return;
-    if ((this.fx.shield || this.fx.invuln > 0) && this.vines.rescue(this)) {
-      if (this.fx.shield) this._shieldSave(null, { x: this.player.position.x, y: this.player.height + 1, z: 0 });
-      else this.sfx.grab();
-      return;
-    }
+    if (this.vines.rescue(this)) { this.sfx.grab(); return; }
     this._die();
   }
 
@@ -594,7 +606,7 @@ export class Game {
       }
 
       const { hit, near } = this.spawner.update(dt, travel, this.player, {
-        speedRatio, speed: this.speed, distance: this.distance, magnet: fx.magnet > 0, ignoreHits: fx.invuln > 0,
+        speedRatio, speed: this.speed, distance: this.distance, magnet: fx.magnet > 0, ignoreHits: fx.invuln > 0 || this.vines.busy,
         blockSpawn: this.vines.blocksPatterns(this.distance + 112),
       });
       if (near) this._onNear(near);

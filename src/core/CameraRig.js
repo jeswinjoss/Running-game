@@ -32,7 +32,7 @@ export class CameraRig {
   update(dt, player, speedRatio = 1) {
     this.time += dt;
     const k = 1 - Math.exp(-6 * dt);
-    const hang = player.swinging ? 1 : 0;
+    const hang = player.swinging ? 1 : player.flying ? 0.7 : 0;
     this._targetPos.set(player.position.x * 0.6, this.offset.y + Math.max(0, player.height) * 0.35 + hang * 1.0, this.offset.z);
     this._targetLook.set(player.position.x * 0.4, this.lookAhead.y + Math.max(0, player.height) * 0.2 + hang * 2.2, this.lookAhead.z);
     this.pos.lerp(this._targetPos, k);

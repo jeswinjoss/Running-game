@@ -1,6 +1,7 @@
 /**
  * Unified keyboard + swipe input.
- * Emits semantic actions: left | right | up | down | start | pause.
+ * Emits semantic actions: left | right | up | down | tap | start | pause.
+ * `tap` is a short touch / click that did not become a swipe (the vines use it to let go).
  * Touch input is only bound to the game canvas, so UI buttons keep working normally.
  */
 export class Input {
@@ -82,7 +83,7 @@ export class Input {
   _onTouchStart(e) {
     e.preventDefault();
     const t = e.changedTouches[0];
-    this.touch = { id: t.identifier, x: t.clientX, y: t.clientY, fired: false };
+    this.touch = { id: t.identifier, x: t.clientX, y: t.clientY, fired: false, at: performance.now() };
     this.touchHeld = true;
   }
 
@@ -103,12 +104,18 @@ export class Input {
   _onTouchEnd(e) {
     if (!this.touch) return;
     // only the finger that started the swipe ends it (a second finger lifting must not cancel it)
-    for (const t of e.changedTouches) if (t.identifier === this.touch.id) { this.touch = null; this.touchHeld = false; return; }
+    for (const t of e.changedTouches) {
+      if (t.identifier !== this.touch.id) continue;
+      const tap = e.type === 'touchend' && !this.touch.fired && performance.now() - this.touch.at < 260;
+      this.touch = null; this.touchHeld = false;
+      if (tap) this.emit('tap');
+      return;
+    }
   }
 
   _onPointerDown(e) {
     if (e.pointerType === 'touch' || e.button > 0) return;
-    this.mouse = { id: e.pointerId, x: e.clientX, y: e.clientY, fired: false };
+    this.mouse = { id: e.pointerId, x: e.clientX, y: e.clientY, fired: false, at: performance.now() };
   }
 
   _onPointerMove(e) {
@@ -122,7 +129,10 @@ export class Input {
   }
 
   _onPointerUp(e) {
-    if (this.mouse && e.pointerId === this.mouse.id) this.mouse = null;
+    const m = this.mouse;
+    if (!m || e.pointerId !== m.id) return;
+    this.mouse = null;
+    if (e.type === 'pointerup' && !m.fired && performance.now() - m.at < 260) this.emit('tap');
   }
 
   /** Gamepad: d-pad or left stick moves, A / Cross jumps, B / Circle slides, Start pauses. Call once per frame. */

@@ -6,12 +6,27 @@ import { VINES, TRACK, LANE_WIDTH } from './constants.js';
  * Everything is expressed in "f": metres run along the track (Game.distance). Track segments are TRACK.segmentLength long
  * and their boundaries sit at multiples of it, so the chasm is `cS .. cE`, both multiples of a segment.
  *
- * The chasm is crossed row by row. A row ("step") has vines in two or three lanes, so there is always a neighbour to leap to
- * sideways, and some gaps between rows hold a thorn pod in one lane and a coin arc in another.
+ * The chasm is crossed row by row. Every row hangs a vine in each of the three lanes at exactly the same f (so the rows line
+ * up with the lanes and with each other), and now and then one of them is a golden vine worth a bonus.
  */
 
 const pick = (a) => a[(Math.random() * a.length) | 0];
 const L = TRACK.segmentLength;
+
+export const ROPE = VINES.ropeLen;
+export const ANCHOR_Y = VINES.restHandsY + VINES.ropeLen;                       // height of the bough the vines hang from
+export const CATCH_DF = ROPE * Math.sin(VINES.catchAngle);                       // hands are this far from the anchor when caught (behind it: negative)
+export const CATCH_HANDS_Y = ANCHOR_Y - ROPE * Math.cos(VINES.catchAngle);
+export const CATCH_FEET_Y = CATCH_HANDS_Y - VINES.handsOffset;                   // the runner's feet when caught
+export const RELEASE_DF = ROPE * Math.sin(VINES.autoAngle);                      // hands are this far ahead of the anchor at the automatic release
+
+const MIN_SPACING = 11, MAX_SPACING = 17;   // rows are never closer / further apart than this near the end of the chasm
+
+/** Smallest number of equal steps that cover `rem` metres with each step between MIN_SPACING and MAX_SPACING (0 = none fits). */
+function fitCount(rem) {
+  for (let k = 1; k < 40; k++) { const s = rem / k; if (s >= MIN_SPACING && s <= MAX_SPACING) return k; }
+  return 0;
+}
 
 export class VineCourse {
   constructor() { this.reset(); }
@@ -23,7 +38,9 @@ export class VineCourse {
     this.endKnown = false;
     this.chasmEnd = 0;         // end of the segments flagged as chasm so far
     this.scoreAtS = 0;
-    this.steps = [];           // rows of vines: { f, lanes, index, vines, arc, pod }
+    this.steps = [];           // rows of vines still near the runner: { f, lanes, index, vines, gold }
+    this.tail = [];            // once the end is known: the rows still to be planned, evenly spread up to the exit
+    this.rowCount = 0;
     this.vineCount = 0;
   }
 
@@ -51,9 +68,31 @@ export class VineCourse {
   rate(d, scoreF) {
     if (this.phase !== 'idle' && d > this.cS + 40) {
       const r = (scoreF - this.scoreAtS) / (d - this.cS);
-      return Math.max(12, Math.min(70, r));
+      return Math.max(10, Math.min(80, r));
     }
     return VINES.rateDefault;
+  }
+
+  /**
+   * Once the chasm length is decided: where the remaining rows go. They are spread evenly from the last planned row up to
+   * `limit` (the position of the last row), each step between MIN_SPACING and MAX_SPACING metres. Returns the positions, or
+   * null when no spacing fits (the chasm is then made one segment longer). `relaxed` takes the best fit instead of refusing
+   * (used when the chasm has reached its maximum length).
+   */
+  _fitTail(limit, relaxed) {
+    const prev = this.steps.length ? this.steps[this.steps.length - 1] : null;
+    const out = [];
+    let from;
+    if (prev) from = prev.f;
+    else { from = this.cS + VINES.firstVine; out.push(from); }       // nothing planned yet: the first row sits at the chasm edge + firstVine
+    const rem = limit - from;
+    let n = fitCount(rem);
+    if (!n) {
+      if (!relaxed) return null;
+      n = rem < 6 ? 0 : Math.max(1, Math.round(rem / VINES.gap));
+    }
+    for (let k = 1; k <= n; k++) out.push(from + (rem * k) / n);
+    return out;
   }
 
   /**
@@ -68,16 +107,21 @@ export class VineCourse {
     const len = a - this.cS;
     if (len >= VINES.minSegments * L - 0.01) {
       const proj = scoreF + Math.max(0, this.cS - d) + (a - Math.max(this.cS, d)) * this.rate(d, scoreF);
-      if (proj >= VINES.endScore || len >= VINES.maxSegments * L - 0.01) {
-        this.endKnown = true; this.cE = a;
-        return false;
+      const forced = len >= VINES.maxSegments * L - 0.01;
+      if (proj >= VINES.endScore || forced) {
+        const tail = this._fitTail(a - VINES.endMargin, forced);
+        if (tail) {
+          this.endKnown = true; this.cE = a; this.tail = tail;
+          return false;
+        }
+        // the rows would not line up with the exit: one more segment of vines
       }
     }
     this.chasmEnd = b;
     return true;
   }
 
-  /** Cap on the run speed so the player can read and time the jump (comes down before the chasm, back up after it). */
+  /** Cap on the run speed so the player can read the launch (comes down before the chasm, back up after it). */
   speedCap(d) {
     if (!this.active) return 99;
     if (d > this.cE) return VINES.speedCap + (d - this.cE) * VINES.rampOut;
@@ -93,16 +137,23 @@ export class VineCourse {
     return f > this.cS - 45 && f < this.cE + 20;
   }
 
-  _lanes(first) {
-    if (first || Math.random() < VINES.threeLaneChance) return [0, -1, 1].sort(() => Math.random() - 0.5);
-    const omit = pick([-1, 0, 1]);
-    return [-1, 0, 1].filter((l) => l !== omit).sort(() => Math.random() - 0.5);
+  /** The row after the one with this index, or null when there is none (yet). */
+  rowAfter(index) {
+    for (let i = 0; i < this.steps.length; i++) if (this.steps[i].index === index + 1) return this.steps[i];
+    return null;
+  }
+
+  /** Forget rows well behind the runner (keeps the list short for the whole section; the newest row is always kept). */
+  prune(d) {
+    let n = 0;
+    while (n < this.steps.length - 1 && this.steps[n].f < d - VINES.behind - 20) n++;
+    if (n) this.steps.splice(0, n);
   }
 
   /**
-   * Plan rows of vines (with their coin arc and thorn pod) up to f = horizon. Returns the new steps.
-   * Rows are only planned inside chasm that is already flagged, and once the end is known the last stretch is fitted
-   * evenly so the final row is `endMargin` before the exit platform.
+   * Plan rows of vines up to f = horizon. Returns the new rows.
+   * Rows are only planned inside chasm that is already flagged; once the end is known the rest come from `tail`
+   * (see _fitTail), so the final row is exactly `endMargin` before the exit platform.
    */
   plan(horizon) {
     const out = [];
@@ -110,38 +161,23 @@ export class VineCourse {
     for (let guard = 0; guard < 40; guard++) {
       const prev = this.steps.length ? this.steps[this.steps.length - 1] : null;
       let f;
-      if (!prev) f = this.cS + VINES.firstVine;
-      else if (this.endKnown) {
-        const limit = this.cE - VINES.endMargin;
-        const remaining = limit - prev.f;
-        if (remaining < 5) break;
-        const n = Math.max(1, Math.round(remaining / ((VINES.gapMin + VINES.gapMax) / 2)));
-        f = prev.f + remaining / n;
-      } else f = prev.f + VINES.gapMin + Math.random() * (VINES.gapMax - VINES.gapMin);
+      if (this.endKnown) {
+        if (!this.tail.length) break;
+        f = this.tail[0];
+      } else if (!prev) f = this.cS + VINES.firstVine;
+      else f = prev.f + VINES.gap + (Math.random() * 2 - 1) * VINES.gapJit;
       if (f > horizon) break;
-      if (!this.endKnown && f > this.chasmEnd - 6) break;
-      if (this.endKnown && f > this.cE - VINES.endMargin + 0.5) break;
+      if (!this.endKnown && f > this.chasmEnd - VINES.endMargin - 2) break;
+      if (this.endKnown) this.tail.shift();
 
-      const index = this.steps.length;
-      const lanes = this._lanes(!prev);
-      const step = { f, lanes, index, vines: [], arc: null, pod: null };
-      lanes.forEach((lane, k) => {
-        const jit = k > 0 ? (Math.random() * 2 - 1) * VINES.jitter : 0;
+      const index = this.rowCount++;
+      const goldLane = Math.random() < VINES.goldChance ? pick([-1, 0, 1]) : null;
+      const step = { f, lanes: [-1, 0, 1], index, vines: [], gold: goldLane };
+      for (const lane of step.lanes) {
         step.vines.push({
-          f: f + jit, lane, x: lane * LANE_WIDTH, step: index, id: this.vineCount++,
-          spent: false, theta: 0, omega: 0, phase: Math.random() * 6.28,
+          f, lane, x: lane * LANE_WIDTH, step: index, id: this.vineCount++,
+          spent: false, gold: lane === goldLane, theta: 0, omega: 0, phase: Math.random() * 6.28, driven: false,
         });
-      });
-      if (prev) {
-        // coins along one lane's flight; a thorn pod in another lane the runner may be flying in
-        const arcLane = pick(lanes);
-        let fromLane = prev.lanes[0];
-        for (const l of prev.lanes) if (Math.abs(l - arcLane) < Math.abs(fromLane - arcLane)) fromLane = l;
-        step.arc = { from: prev.f, to: f, lane: arcLane, fromLane };
-        if (index >= 2 && Math.random() < 0.55) {
-          const cands = prev.lanes.filter((l) => l !== arcLane);
-          if (cands.length) { const pl = pick(cands); step.pod = { f: prev.f + (f - prev.f) * 0.52, lane: pl, x: pl * LANE_WIDTH, y: 3.6 }; }
-        }
       }
       this.steps.push(step);
       out.push(step);
@@ -151,70 +187,48 @@ export class VineCourse {
 }
 
 /**
- * Pendulum for one vine. Forward coordinate f, height y. `hands` is the point the runner holds.
+ * Pendulum for the vine the runner holds. Forward coordinate f, height y. `hands` is the point the runner holds.
  * theta is the rope angle from straight down, positive = the runner is ahead of the anchor.
+ *
+ * The runner always takes hold at VINES.catchAngle (behind the vine) with the energy that carries it up to peakAngle, so every
+ * swing looks and times the same: through the bottom, then up to autoAngle where the vine lets go by itself.
+ * The anchor never moves: the world scrolls by exactly the distance the hands travel.
  */
 export class Swing {
   constructor() { this.reset(); }
 
-  reset() { this.anchorF = 0; this.anchorY = 0; this.len = VINES.ropeLen; this.theta = 0; this.omega = 0; this.apex = false; this.auto = false; }
+  reset() { this.anchorF = 0; this.theta = VINES.catchAngle; this.omega = 0; }
 
-  get handsF() { return this.anchorF + this.len * Math.sin(this.theta); }
-  get handsY() { return this.anchorY - this.len * Math.cos(this.theta); }
-  get vF() { return this.len * this.omega * Math.cos(this.theta); }
-  get vY() { return this.len * this.omega * Math.sin(this.theta); }
+  get handsF() { return this.anchorF + ROPE * Math.sin(this.theta); }
+  get handsY() { return ANCHOR_Y - ROPE * Math.cos(this.theta); }
+  get vF() { return ROPE * this.omega * Math.cos(this.theta); }
+  get vY() { return ROPE * this.omega * Math.sin(this.theta); }
 
-  /** Catch: hands are at (hf, hy) moving at (vf, vy); the rope takes over from there. */
-  attach(anchorF, anchorY, hf, hy, vf, vy) {
-    this.anchorF = anchorF; this.anchorY = anchorY; this.apex = false; this.auto = false;
-    const rx = hf - anchorF, ry = hy - anchorY;
-    this.len = Math.min(VINES.ropeLen + 0.8, Math.max(5.5, Math.hypot(rx, ry)));
-    this.theta = Math.atan2(rx, -ry);
-    vf = Math.min(vf, VINES.maxEntry);
-    vy = Math.max(-10, Math.min(6, vy));      // a very high / fast arrival must not turn into a runaway swing
-    this.theta = Math.min(this.theta, 0.45);      // caught well ahead of the anchor: the hands are pulled back so there is a swing to ride
-    let w = (vf * Math.cos(this.theta) + vy * Math.sin(this.theta)) / this.len;
-    // every swing reaches a similar arc (between arcMin and arcMax): a fast arrival cannot run away, a slow one still carries
-    const energy = (a) => Math.sqrt(Math.max(0, 2 * VINES.gravity * this.len * (Math.cos(this.theta) - Math.cos(a)))) / this.len;
-    w = Math.min(w, energy(VINES.arcMax));
-    w = Math.max(w, energy(VINES.arcMin), 0.4);     // always carried forward: the world never scrolls backwards
-    this.omega = Math.min(w, VINES.maxOmega);
+  /** Take hold of a rope whose anchor is at anchorF. */
+  attach(anchorF) {
+    this.anchorF = anchorF;
+    this.theta = VINES.catchAngle;
+    this.omega = Math.sqrt((2 * VINES.gravity * (Math.cos(VINES.catchAngle) - Math.cos(VINES.peakAngle))) / ROPE);
   }
 
-  /** Advance; returns the forward distance the hands moved (>= 0). */
+  /** Advance; returns the forward distance the hands moved. */
   step(dt) {
     const f0 = this.handsF;
     const n = Math.max(1, Math.ceil(dt / (1 / 120)));
     const h = dt / n;
     for (let i = 0; i < n; i++) {
-      const a = -(VINES.gravity / this.len) * Math.sin(this.theta) - VINES.damping * this.omega;
-      this.omega += a * h;
+      this.omega += -(VINES.gravity / ROPE) * Math.sin(this.theta) * h;
       this.theta += this.omega * h;
-      if (this.theta > VINES.maxAngle) { this.theta = VINES.maxAngle; if (this.omega > 0) this.omega = 0; }
     }
-    if (this.theta > VINES.autoRelease && this.omega > 0) this.auto = true;   // the right moment to let go
-    if (this.theta > 0.1 && this.omega <= 0.05) this.apex = true;             // reached the top: let go now
-    let df = this.handsF - f0;
-    if (df < 0) { this.anchorF += df; df = 0; }
-    return df;
-  }
-
-  /** Let go: the velocity the runner flies off with (with the game's launch boost). */
-  release() {
-    const vf = this.vF, vy = this.vY;
-    return {
-      vf: Math.max(VINES.minFly, vf * VINES.boostMul + VINES.boostF),
-      vy: vy * (vy > 0 ? 1.1 : 1) + VINES.boostY,
-    };
+    return this.handsF - f0;
   }
 }
 
 /** A vine nobody is holding keeps swinging with whatever the runner left in it, and settles into a gentle sway. */
 export function stepFreeVine(v, dt) {
-  const len = VINES.ropeLen;
   const n = dt > 1 / 90 ? 2 : 1, h = dt / n;
   for (let i = 0; i < n; i++) {
-    v.omega += (-(VINES.gravity / len) * Math.sin(v.theta) - VINES.vineDamping * v.omega) * h;
+    v.omega += (-(VINES.gravity / ROPE) * Math.sin(v.theta) - VINES.vineDamping * v.omega) * h;
     v.theta += v.omega * h;
   }
 }

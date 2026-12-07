@@ -91,38 +91,37 @@ export const TRAP = {
 };
 
 /**
- * Wild Vines (jungle, 5,000 -> 9,000 points). The path breaks into a chasm; swipe up to jump and HOLD to grab a vine,
- * swing, let go to fly to the next one. After about 9,000 points the route returns; at 10,000 the Aurora portal opens.
+ * Wild Vines (jungle, 5,000 -> 9,000 points). The path ends at a chasm and a chain of vines carries the runner across:
+ * a launch throws the runner to the first vine, every vine swings, and letting go (by itself, or on your tap / swipe) sends the
+ * runner flying to the next row. The flights are scripted, so a vine is ALWAYS caught: nothing to fall into, nothing to hit.
+ * Tap or swipe up inside the glowing window for a Perfect release; swipe left / right to change lane.
  */
 export const VINES = {
   startScore: 5000,
   endScore: 9000,
-  speedCap: 13,          // run speed (m/s) while the chasm is near, so the jump is readable
-  rampIn: 140,           // metres before the chasm where the speed starts to come down (fully down 60 m before)
-  rampOut: 0.4,          // m/s gained per metre after the exit platform
-  firstVine: 5,          // metres from the chasm edge to the first row of vines
-  gapMin: 10.5, gapMax: 12.5,   // metres between rows of vines
-  endMargin: 7,          // the last row is this far before the exit platform
-  minSegments: 4, maxSegments: 14, // chasm length limits, in track segments
-  rateDefault: 30,       // expected points per metre inside the chasm (adapts to the player)
+  speedCap: 13,          // run speed (m/s) while the chasm is near, so the launch is readable
+  rampIn: 130,           // metres before the chasm where the speed starts to come down (fully down 60 m before)
+  rampOut: 0.45,         // m/s gained per metre after the exit platform
+  launchDist: 2.2,       // the runner is thrown to the first vine this far before the edge (even if the player did not jump)
+  firstVine: 8,          // metres from the chasm edge to the first row of vines
+  gap: 13.5, gapJit: 1.0,// metres between rows (every row has a vine in each of the three lanes, perfectly aligned)
+  endMargin: 8,          // the last row is this far before the exit platform
+  landMargin: 3.5,       // the final flight lands this far past the start of the exit platform
+  minSegments: 4, maxSegments: 16, // chasm length limits, in track segments
+  rateDefault: 18,       // expected points per metre inside the chasm (adapts to the player)
   lead: 235,             // metres between the trigger and the chasm (the track ahead is already built)
-  jitter: 1.2,           // side vines hang up to this far in front of / behind their row
-  threeLaneChance: 0.2,  // a row has vines in two lanes, sometimes in all three
   ropeLen: 7, restHandsY: 2.6, handsOffset: 1.75,
-  // catching: jump (or fall) near a vine and the runner grabs it by itself
-  grabRadius: 3.2, grabLateral: 2.7, lateralWeight: 0.5, perfectDy: 0.8,
-  gravity: 30, maxEntry: 13.5, maxOmega: 3.2, damping: 0.12, maxAngle: 1.25,
-  arcMin: 0.75, arcMax: 0.95,   // peak rope angle (rad) every swing is normalised to
-  autoRelease: 0.6,      // rope angle (rad) at which the vine lets go by itself ...
-  minHang: 0.35,         // ... but never before this many seconds of swing
-  leapMinHang: 0.15,     // a sideways leap is allowed this soon after a catch
-  boostMul: 1.1, boostF: 4, boostY: 3, minFly: 4,
-  leapSpeed: 11.5, leapLift: 7.5,   // a swipe is a firm push-off, even early in the swing
-  fallY: -5,
+  // the pendulum: caught behind the vine, swings through the bottom and lets go ahead of it
+  gravity: 26, catchAngle: -0.55, peakAngle: 0.95, autoAngle: 0.75,
+  sweetFrom: 0.35,       // from this rope angle until the auto release a tap / swipe is a PERFECT release
+  leapAngle: 0,          // a tap / swipe before the rope has swung past straight down is queued until it does (no wild early leaps)
+  // scripted flights between vines
+  flyGravity: 30, flySpeed: 10.5, perfectBoost: 1.5, streakBoost: 0.3, maxFlySpeed: 14.5,
+  minFlyTime: 0.25, maxFlyTime: 0.8,
+  fallY: -6,             // safety net only: the scripted flights cannot miss
   // every vine is its own pendulum: it keeps swinging (damped) after the runner lets go, and sways gently at rest
   vineDamping: 0.55, sway: 0.06,
-  perMetre: 3,           // distance score multiplier while swinging over the chasm
-  grabScore: 120, perfectScore: 80,
-  poolSize: 30, podPool: 12, drawAhead: 80,   // vines / pods drawn at once, and how far ahead they are planned
+  perMetre: 3,           // distance score multiplier while crossing the chasm
+  grabScore: 100, perfectScore: 80, streakScore: 20, goldScore: 150, goldChance: 0.45,
+  poolSize: 40, drawAhead: 70, behind: 14,   // vines drawn at once, how far ahead they are planned, how long they stay behind
 };
-
