@@ -65,7 +65,9 @@ export class Player {
     this.flicker = 0;
     this._lateral = 0;
     this.swinging = false;     // hanging from a vine: the vine system moves the runner
+    this.flying = false;       // flying between vines (a scripted arc): the vine system moves the runner
     this.swingAngle = 0;
+    this._drivenLateral = 0;
     this.supported = true;     // is there ground under the runner? (false over the vine chasm)
     this.coyote = 0;
     this.fx.reset();
@@ -83,16 +85,17 @@ export class Player {
     this.running = false;
     this.sliding = false;
     this.swinging = false;
+    this.flying = false;
     this.character.setMode('dead');
   }
 
   setShield(on) { this.fx.active.shield = on; }
 
-  moveLeft() { if (this.dead || this.swinging) return; if (this.lane > -1) { this.lane--; this.targetX = this.lane * LANE_WIDTH; this.onLane?.(); } }
-  moveRight() { if (this.dead || this.swinging) return; if (this.lane < 1) { this.lane++; this.targetX = this.lane * LANE_WIDTH; this.onLane?.(); } }
+  moveLeft() { if (this.dead || this.swinging || this.flying) return; if (this.lane > -1) { this.lane--; this.targetX = this.lane * LANE_WIDTH; this.onLane?.(); } }
+  moveRight() { if (this.dead || this.swinging || this.flying) return; if (this.lane < 1) { this.lane++; this.targetX = this.lane * LANE_WIDTH; this.onLane?.(); } }
 
   jump() {
-    if (this.dead || this.swinging) return;
+    if (this.dead || this.swinging || this.flying) return;
     if (!this.grounded) {
       // just ran off an edge: still allowed to jump for a split second (coyote time)
       if (!(this.coyote > 0 && this.vy <= 0.5)) { this.jumpBuf = PLAYER.jumpBuffer; return; }   // otherwise buffered: fires on landing
@@ -106,7 +109,7 @@ export class Player {
   }
 
   slide() {
-    if (this.dead || this.swinging) return;
+    if (this.dead || this.swinging || this.flying) return;
     if (!this.grounded) {
       this.vy = Math.min(this.vy, PLAYER.fastFallVelocity);   // fast-fall
       this.slideBuf = PLAYER.slideBuffer;                      // and slide as soon as we touch down
@@ -121,12 +124,20 @@ export class Player {
     this.slideTimer = PLAYER.slideDuration;
   }
 
+  /** The vine system places the runner (hanging or flying between vines): position, vertical speed and sideways speed (for the lean). */
+  drive(x, y, vy, lateral = 0) {
+    this.group.position.x = x;
+    this.group.position.y = y;
+    this.vy = vy;
+    this._drivenLateral = lateral;
+  }
+
   update(dt, speedRatio = 1) {
     this.time += dt;
     const g = this.group;
 
-    if (this.swinging) {
-      this._lateral = 0;          // hanging from a vine: position comes from the vine system
+    if (this.swinging || this.flying) {
+      this._lateral = this.swinging ? 0 : this._drivenLateral;   // on a vine / in the air between vines: position comes from the vine system
     } else if (!this.dead) {
       // exponential smoothing = frame-rate independent lane switching
       const prevX = g.position.x;
@@ -169,6 +180,7 @@ export class Player {
     let mode = 'idle';
     if (this.dead) mode = 'dead';
     else if (this.swinging) mode = 'swing';
+    else if (this.flying) mode = 'reach';
     else if (!this.grounded) mode = 'jump';
     else if (this.sliding) mode = 'slide';
     else if (this.running) mode = 'run';
@@ -180,7 +192,7 @@ export class Player {
     // power-up rings follow the runner; the contact shadow stays on the ground and fades / shrinks as the runner leaves it
     this.fx.update(dt);
     const h = g.position.y;
-    this.blob.visible = this.supported && !this.swinging && h > -0.5;   // no ground under the runner over the chasm: no contact shadow
+    this.blob.visible = this.supported && !this.swinging && !this.flying && h > -0.5;   // no ground under the runner over the chasm: no contact shadow
     this.blob.position.y = 0.035 - h;
     this.blob.scale.setScalar(this.sliding ? 1.15 : 1 - Math.min(0.35, Math.max(0, h) * 0.12));
     this._blobMat.opacity = this.dead ? 0.25 : 0.42 * Math.max(0, 1 - Math.max(0, h) / 3.2);

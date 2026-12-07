@@ -629,6 +629,16 @@ export class Character {
         T.bodyY = 0.04;
         break;
       }
+      case 'reach': {         // flying to the next vine: one hand stretched out ahead, legs tucked, leaning into the flight
+        const up = (ctx.vy ?? 0) > 0 ? 1 : 0;
+        T.mouth = 0.45; T.brow = 1;
+        T.lsh = -2.95; T.rsh = -2.6 + up * 0.15; T.lshz = -0.1; T.rshz = 0.3; T.lel = -0.05; T.rel = -0.35;
+        T.lhip = -0.85 - up * 0.2; T.rhip = -0.3; T.lknee = 1.15; T.rknee = 0.8;
+        T.lean = -0.28; T.headX = 0.16;
+        T.roll = roll;
+        T.bodyY = 0.04;
+        break;
+      }
       case 'slide': {
         T.mouth = 0.12;
         T.rootX = 1.0; T.rootY = 0.1;
@@ -737,7 +747,7 @@ export class Character {
     this.m.glow.emissiveIntensity = 1.4 + Math.sin(this.time * 3) * 0.35;      // amulets, gems and sigils breathe
 
     // cloth: scarf / cape stream behind the runner; calmer when standing still
-    const wind = running || this.mode === 'jump' || this.mode === 'swing' ? 0.5 + Math.min(1, speed * 0.5) : this.mode === 'slide' ? 0.3 : 0.12;
+    const wind = running || this.mode === 'jump' || this.mode === 'swing' || this.mode === 'reach' ? 0.5 + Math.min(1, speed * 0.5) : this.mode === 'slide' ? 0.3 : 0.12;
     for (let i = 0; i < this.scarf.length; i++) {
       const seg = this.scarf[i];
       seg.rotation.x = -0.05 - wind * 0.18 * (i + 1) * 0.5 + Math.sin(this.time * 7.5 - i * 0.9) * 0.2 * wind;
