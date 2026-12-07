@@ -346,9 +346,13 @@ game.onEvent = (type, data) => {
   else if (type === 'combo-up') toast(`Combo x${data}`);
   else if (type === 'crash') { music.setMode('lobby'); vineHintEl.classList.add('hidden'); }   // the beat drops out as you crash
   else if (type === 'vine-zone') {
-    showBanner('vine', 'Canopy ahead', 'Wild Vines', 'Jump and you catch a vine by yourself. Swipe left or right to leap to the next one');
-    vineHintEl.classList.remove('hidden');
-  } else if (type === 'vine') toast(data.perfect ? `Perfect catch! +${data.points}` : `Vine! +${data.points}`);
+    showBanner('vine', 'Canopy ahead', 'Wild Vines', 'The vines carry you across. Tap or swipe up when the vine glows green for a Perfect release, swipe left or right to pick a lane');
+    vineHintEl.classList.remove('hidden', 'go');
+  } else if (type === 'vine-sweet') vineHintEl.classList.toggle('go', !!data);
+  else if (type === 'vine') {
+    if (data.kind === 'perfect') toast(data.streak > 1 ? `Perfect x${data.streak}! +${data.points}` : `Perfect! +${data.points}`);
+    else if (data.kind === 'gold') toast(`Golden vine! +${data.points}`);
+  }
   else if (type === 'route') {
     showBanner('vine', 'Canopy crossed', 'Back on the route', data.bonus ? `Route bonus +${data.bonus}` : 'Keep running!');
     vineHintEl.classList.add('hidden');
@@ -362,7 +366,7 @@ game.onEvent = (type, data) => {
 };
 
 function resetWorldUi() {
-  vineHintEl.classList.add('hidden');
+  vineHintEl.classList.add('hidden'); vineHintEl.classList.remove('go');
   flashEl.classList.remove('on');
   bannerEl.classList.remove('show');
   music.setWorld(0);

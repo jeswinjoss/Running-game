@@ -53,6 +53,7 @@ button { font-family: inherit; }
   font-size: .9rem; text-align: center; color: #f4ffe0; background: rgba(10, 36, 18, .62); border: 1px solid rgba(160, 255, 140, .35);
   pointer-events: none; animation: vineHint 1.6s ease-in-out infinite alternate;
 }
+.vine-hint.go { color: #fff; background: rgba(14, 92, 52, .8); border-color: #7dffc0; box-shadow: 0 0 18px rgba(125, 255, 192, .55); animation: none; }
 .vine-hint.hidden { display: none; }
 .vine-hint b { color: #ffe27a; }
 @keyframes vineHint { from { opacity: .7; } to { opacity: 1; } }
