@@ -1,4 +1,4 @@
-# Temple Runner v4.7.1
+# Temple Runner v4.7.2
 
 Endless jungle-temple runner built with three.js + Vite.
 
@@ -32,10 +32,11 @@ Add or change runners in `src/core/characters.js`. `gear` picks the accessory se
 `src/core/store.js` keeps one localStorage key, reads it once and batches writes.
 
 ## Wild Vines (5,000 - 9,000 points)
-Between the jungle and the Aurora Realm the path breaks into a chasm crossed on vines. Jump and the runner catches a vine by itself; the vine swings and lets go at the right moment, or swipe left / right on it to leap to the vine in the next lane (up = straight on). Every vine is its own pendulum.
-- `src/core/vineCourse.js` - pure logic (no three.js): where the chasm starts and ends, vine / pod / coin-arc planning, the pendulum and the launch. Unit-testable in Node.
-- `src/entities/Vines.js` - `VineSystem`: instanced vine / pod visuals (about eight draw calls in total), auto-catch, the ground / swing / fly state machine, sideways leaps, falls and the shield rescue.
-- `VINES` in `src/core/constants.js` holds every tunable (rope length, grab radius, vine spacing, speed cap, score per grab, chasm length limits).
+Between the jungle and the Aurora Realm the path ends at a chasm crossed on a chain of vines. A few metres before the edge the runner is thrown to the first vine; from then on it swings, lets go and flies to the next row. Flights are scripted (a ballistic arc solved from the release point to the next catch point), so a vine is always caught and there are no obstacles in the section. Tap / swipe up / Up / Space while the vine glows green for a Perfect release (streak bonus, faster flight); swipe left / right to let go towards another lane, or to change lane in mid-air. The vine lets go by itself if nobody does.
+- `src/core/vineCourse.js` - pure logic: where the chasm starts and ends, row planning (every row has a vine in each lane at the same f, one of them sometimes golden), the end of the chasm is fitted so the last row sits `endMargin` before the exit, and the pendulum (`Swing`).
+- `src/core/vineRunner.js` - pure state machine (ground / fly / swing), input, scoring callbacks. No three.js, so it runs in Node: drive it with a stub player (`position`, `drive()`, flags) and a fake game loop to test it.
+- `src/entities/Vines.js` - `VineSystem`: instanced vine / branch visuals (about eight draw calls in total), the glow markers and the "grab here" ring.
+- `VINES` in `src/core/constants.js` holds every tunable (rope length, pendulum angles, perfect window, flight speeds, scores, chasm length limits).
 - The chasm length adapts: segments are decided as they are recycled, and the exit platform is placed when the projected score reaches `VINES.endScore`. Landing on it tops the score up to 9,000.
 - Test it quickly with `?score=4900` (jungle) in the URL.
 
