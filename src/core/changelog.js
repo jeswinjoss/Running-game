@@ -8,6 +8,19 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.8.0',
+    date: '2026-12-09',
+    title: 'Wild Vines, alive',
+    items: [
+      { tag: 'new', text: 'Timing ring: a ring closes in on the vine you hold and flares mint green the moment a tap gives a Perfect release, so you can see the timing instead of guessing it.' },
+      { tag: 'new', text: 'Perfect streaks: chain Perfect releases and a streak badge builds on screen. Streaks of 3, 5, 8, 12 and 16 trigger a fanfare, a burst of light and a bonus that grows with the streak. Let go early and you see the streak you lost.' },
+      { tag: 'new', text: 'Diamond vines: a rare cyan vine that pays far more than a golden one and carries a long arc of coins. Steer into its lane to catch it.' },
+      { tag: 'new', text: 'Canopy progress bar at the top shows how far across you are, and the route bonus now adds a payout for every Perfect plus a summary of your crossing (vines, Perfects, best streak).' },
+      { tag: 'better', text: 'A living canopy: fireflies drift through the jungle, your flights leave a sparkle trail (gold while on a streak), and golden and diamond catches burst with light.' },
+      { tag: 'better', text: 'Cleaner screen: the control hint disappears after your first Perfect release.' },
+    ],
+  },
+  {
     version: '4.7.3',
     date: '2026-12-09',
     title: 'Hat off, lighter lobby',

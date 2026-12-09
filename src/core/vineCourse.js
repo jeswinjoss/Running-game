@@ -171,12 +171,13 @@ export class VineCourse {
       if (this.endKnown) this.tail.shift();
 
       const index = this.rowCount++;
-      const goldLane = Math.random() < VINES.goldChance ? pick([-1, 0, 1]) : null;
-      const step = { f, lanes: [-1, 0, 1], index, vines: [], gold: goldLane };
+      const gemLane = index >= VINES.gemFirstRow && Math.random() < VINES.gemChance ? pick([-1, 0, 1]) : null;
+      const goldLane = gemLane === null && Math.random() < VINES.goldChance ? pick([-1, 0, 1]) : null;
+      const step = { f, lanes: [-1, 0, 1], index, vines: [], gold: goldLane, gem: gemLane };
       for (const lane of step.lanes) {
         step.vines.push({
           f, lane, x: lane * LANE_WIDTH, step: index, id: this.vineCount++,
-          spent: false, gold: lane === goldLane, theta: 0, omega: 0, phase: Math.random() * 6.28, driven: false,
+          spent: false, gold: lane === goldLane, gem: lane === gemLane, theta: 0, omega: 0, phase: Math.random() * 6.28, driven: false,
         });
       }
       this.steps.push(step);

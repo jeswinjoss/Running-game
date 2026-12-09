@@ -178,7 +178,7 @@ export class VineRunner {
     P.swingAngle = s.theta;
     const fresh = v.step > this.scoredStep;
     if (fresh) this.scoredStep = v.step;
-    this.cb.grab?.(v, { fresh, gold: !!(v.gold && fresh), streak: this.streak });
+    this.cb.grab?.(v, { fresh, gold: !!(v.gold && fresh), gem: !!(v.gem && fresh), streak: this.streak });
   }
 
   _swingStep(dt, g) {
@@ -215,6 +215,7 @@ export class VineRunner {
     if (!tgt || (!tgt.exit && !tgt.vine)) return false;
 
     const perfect = manual && s.theta >= VINES.sweetFrom;
+    const lost = perfect ? 0 : this.streak;
     this.streak = perfect ? this.streak + 1 : 0;
     const u0 = Math.min(VINES.maxFlySpeed, VINES.flySpeed + (perfect ? VINES.perfectBoost : 0) + Math.min(this.streak, 5) * VINES.streakBoost);
     v.theta = s.theta; v.omega = s.omega; v.driven = false;     // the vine keeps swinging with what the runner left in it
@@ -222,7 +223,7 @@ export class VineRunner {
     this.queued = null;
     if (this.sweet) { this.sweet = false; this.cb.sweet?.(false); }
     this._beginFlight(g, tgt, u0, dNow);
-    this.cb.release?.({ perfect, manual, dir: lane - v.lane, streak: this.streak, row: v.step });
+    this.cb.release?.({ perfect, manual, dir: lane - v.lane, streak: this.streak, lost, row: v.step });
     return true;
   }
 

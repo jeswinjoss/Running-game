@@ -110,6 +110,13 @@ export class Sfx {
     this._tone({ f: base * 2, t: 0.22, type: 'sine', vol: 0.14, delay: 0.06 });
     this.vibrate(18);
   }
+  gem() { [1175, 1568, 2093, 2637].forEach((f, i) => this._tone({ f, t: 0.2, type: 'sine', vol: 0.13, delay: i * 0.05 })); this.vibrate([10, 20, 30]); }
+  streak(n = 3) {
+    const up = Math.min(n, 12) * 0.03 + 1;
+    [523, 659, 784, 1047].forEach((f, i) => this._tone({ f: f * up, t: 0.3, type: 'triangle', vol: 0.18, delay: i * 0.06 }));
+    this._tone({ f: 262 * up, t: 0.5, type: 'sine', vol: 0.16 });
+    this.vibrate([20, 30, 40]);
+  }
   release() { this._noise({ t: 0.25, vol: 0.14, freq: 2200 }); this._tone({ f: 420, f2: 760, t: 0.18, type: 'sine', vol: 0.16 }); }
   // ---- Ancient Kingdom traps ----
   rumble() { this._noise({ t: 0.5, vol: 0.2, freq: 140 }); this._tone({ f: 80, f2: 48, t: 0.5, type: 'sawtooth', vol: 0.12 }); }

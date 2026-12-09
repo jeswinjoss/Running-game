@@ -123,5 +123,11 @@ export const VINES = {
   vineDamping: 0.55, sway: 0.06,
   perMetre: 3,           // distance score multiplier while crossing the chasm
   grabScore: 100, perfectScore: 80, streakScore: 20, goldScore: 150, goldChance: 0.45,
+  // diamond vines: rare, pay a lot and carry a long arc of coins
+  gemChance: 0.1, gemScore: 400, gemFirstRow: 2,
+  // streak milestones: every Perfect in a row builds the streak; these marks pay a bonus (times the streak) and a fanfare
+  streakMarks: [3, 5, 8, 12, 16], streakBonus: 60,
+  routePerfect: 25,      // score per Perfect release, paid when the route returns
+  fireflies: 36,
   poolSize: 40, drawAhead: 70, behind: 14,   // vines drawn at once, how far ahead they are planned, how long they stay behind
 };

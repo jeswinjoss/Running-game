@@ -240,12 +240,14 @@ export class Game {
     this.comboTimer = 0;
     this.mult = 1;
     this.fx = { shield: false, magnet: 0, double: 0, invuln: 0 };
-    this.stats = { coins: 0, distance: 0, near: 0, maxCombo: 1, powerups: 0, shieldSaves: 0, score: 0, world: 0, vines: 0, perfect: 0 };
+    this.stats = { coins: 0, distance: 0, near: 0, maxCombo: 1, powerups: 0, shieldSaves: 0, score: 0, world: 0, vines: 0, perfect: 0, bestStreak: 0 };
     this.nextMilestone = MILESTONE_STEP;
     this.deathTimer = 0;
     this._overT = 0;
     this._frozenDrawn = false;
     this._dustT = 0;
+    this._trailT = 0;
+    this._vineProg = -1;
     this._fxAcc = 0;
     this._shown = { score: -1, coins: -1, dist: -1, mult: -1 };
     if (this.world) this._setWorld(0, true);
@@ -384,14 +386,17 @@ export class Game {
     let pts = 0;
     if (info.fresh) {
       this.stats.vines++;
-      this._bumpChain(info.gold ? 3 : 1);
-      pts = (VINES.grabScore + (info.gold ? VINES.goldScore : 0)) * this.mult * dbl;
+      this._bumpChain(info.gem ? 5 : info.gold ? 3 : 1);
+      pts = (VINES.grabScore + (info.gem ? VINES.gemScore : info.gold ? VINES.goldScore : 0)) * this.mult * dbl;
       this.scoreF += pts;
     }
-    this.particles.burst(p.x, p.y + 1.8, 0, info.gold ? 0xffd24a : 0xb8e86a, info.gold ? 26 : 10, 3.2, 0.5, -1, 0.5);
-    this.cameraRig.kick(info.gold ? 4 : 2);
+    const rich = info.gem || info.gold;
+    this.particles.burst(p.x, p.y + 1.8, 0, info.gem ? 0x6ff0ff : info.gold ? 0xffd24a : 0xb8e86a, info.gem ? 36 : info.gold ? 26 : 10, 3.2, 0.5, -1, 0.5);
+    if (info.gem) this.particles.burst(p.x, p.y + 2.4, 0, 0xffffff, 16, 5, 0.7, -2, 0.7);
+    this.cameraRig.kick(info.gem ? 6 : rich ? 4 : 2);
     this.sfx.grab();
-    if (info.gold && info.fresh) this._evt('vine', { kind: 'gold', points: Math.round(pts) });
+    if (info.gem && info.fresh) { this.sfx.gem(); this._evt('vine', { kind: 'gem', points: Math.round(pts) }); }
+    else if (info.gold && info.fresh) this._evt('vine', { kind: 'gold', points: Math.round(pts) });
   }
 
   /** The runner let go: a PERFECT release (tap / swipe inside the glowing window) pays a bonus that grows with the streak. */
@@ -400,13 +405,45 @@ export class Game {
     this.sfx.release();
     this.cameraRig.kick(info.perfect ? 4 : info.manual ? 2.5 : 1.5);
     this.particles.burst(p.x, p.y + 1.8, 0, info.perfect ? 0xfff0a0 : 0xb8e86a, info.perfect ? 20 : 8, 3.4, 0.5, -2, 0.5);
-    if (!info.perfect) return;
+    if (!info.perfect) {
+      if (info.lost >= 2) this._evt('vine', { kind: 'lost', streak: info.lost });
+      return;
+    }
     this.stats.perfect++;
+    this.stats.bestStreak = Math.max(this.stats.bestStreak, info.streak);
     this._bumpChain(2);
-    const pts = (VINES.perfectScore + Math.min(info.streak, 5) * VINES.streakScore) * this.mult * (this.fx.double > 0 ? 2 : 1);
+    const dbl = this.fx.double > 0 ? 2 : 1;
+    const pts = (VINES.perfectScore + Math.min(info.streak, 5) * VINES.streakScore) * this.mult * dbl;
     this.scoreF += pts;
     this.sfx.perfect(info.streak);
     this._evt('vine', { kind: 'perfect', points: Math.round(pts), streak: info.streak });
+    if (VINES.streakMarks.includes(info.streak)) {
+      // a streak milestone: a fanfare, a burst of light and a bonus that grows with the streak
+      const bonus = VINES.streakBonus * info.streak * this.mult * dbl;
+      this.scoreF += bonus;
+      this.sfx.streak(info.streak);
+      this.cameraRig.kick(7);
+      this.particles.burst(p.x, p.y + 2, 0, 0xfff0a0, 34, 6.5, 0.9, -2, 0.6);
+      this.particles.burst(p.x, p.y + 2, 0, 0x7dffc0, 24, 4.5, 0.8, -1, 0.6);
+      this._evt('vine', { kind: 'streak', streak: info.streak, points: Math.round(bonus) });
+    }
+  }
+
+  /** Per frame while on the vines: a sparkle trail behind the flying runner (gold on a streak) and the crossing progress for the HUD. */
+  _vineFx(dt) {
+    const c = this.vines.course;
+    if (!c.active) { if (this._vineProg >= 0) { this._vineProg = -1; this._evt('vine-progress', -1); } return; }
+    if (this.vines.flying) {
+      this._trailT -= dt;
+      if (this._trailT <= 0) {
+        this._trailT = 0.03;
+        const p = this.player.position, s = this.vines.streak;
+        this.particles.burst(p.x, p.y + 1.2, 0.6, s >= 3 ? 0xffd24a : 0xb8e86a, s >= 5 ? 3 : 2, 1.4, 0.5, -1, 0.15);
+      }
+    }
+    const span = VINES.endScore - VINES.startScore;
+    const prog = Math.max(0, Math.min(1, (this.scoreF - VINES.startScore) / span));
+    if (Math.abs(prog - this._vineProg) >= 0.01) { this._vineProg = prog; this._evt('vine-progress', prog); }
   }
 
   /** Safety net: the scripted flights cannot miss, but if the runner ever ends up below the chasm edge a vine catches them (shield or not). */
@@ -422,8 +459,10 @@ export class Game {
     this.scoreF += bonus;
     this.cameraRig.kick(5);
     this.sfx.milestone();
+    const perfectBonus = this.stats.perfect * VINES.routePerfect * this.mult * (this.fx.double > 0 ? 2 : 1);
+    this.scoreF += perfectBonus;
     this.particles.burst(this.player.position.x, 1.2, 0, 0xffe27a, 30, 6, 0.9, -2, 0.6);
-    this._evt('route', { bonus: Math.round(bonus) });
+    this._evt('route', { bonus: Math.round(bonus + perfectBonus), vines: this.stats.vines, perfect: this.stats.perfect, best: this.stats.bestStreak });
   }
 
   _onNear(n) {
@@ -625,6 +664,7 @@ export class Game {
         this.scoreF += travel * SCORE.perMetre * (fx.double > 0 ? 2 : 1) * this.vines.scoreMul(this.distance);
         this.distance += travel;
         this.vines.sync(this.distance, dt, this.player);
+        this._vineFx(dt);
         this.speed = Math.min(RUN.maxSpeed, RUN.baseSpeed + this.distance * RUN.speedPerDistance, this.vines.speedCap(this.distance));
         if (this.portal === 0 && !this.vines.blocksPortal()) { const tw = this._targetWorld(); if (tw > this.world) this._beginPortal(tw); }
         while (this.distance >= this.nextMilestone) {
