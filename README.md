@@ -1,4 +1,4 @@
-# Temple Runner v4.7.3
+# Temple Runner v4.8.0
 
 Endless jungle-temple runner built with three.js + Vite.
 
