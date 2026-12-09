@@ -15,7 +15,7 @@ const TAU = Math.PI * 2;
 const wrapAngle = (a) => a - Math.round(a / TAU) * TAU;   // into (-PI, PI]: easing back takes the short way round
 
 /**
- * The lobby: a snowy Christmas night, with a big decorated tree, a cosy lodge, presents and a big animated avatar in a Santa hat.
+ * The lobby: a snowy Christmas night, with a big decorated tree, a cosy lodge, presents and a big animated avatar.
  * It is a normal three.js scene rendered by the game's single WebGL renderer, so there is no
  * second WebGL context and nothing is drawn while a run is in progress.
  */
@@ -562,23 +562,6 @@ export class LobbyScene {
     this.avatarRoot.add(this.avatar.root);
     this.scene.add(this.avatarRoot);
     this.avatar.setMode('idle');
-
-    // Santa hat: sits on the head pivot so it follows every head movement and survives skin changes
-    const red = this._own(new THREE.MeshStandardMaterial({ color: 0xd8283a, roughness: 0.7 }));
-    const white = this._own(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }));
-    const hat = new THREE.Group();
-    const brim = new THREE.Mesh(this._own(new THREE.TorusGeometry(0.31, 0.085, 10, 24)), white);
-    brim.rotation.x = Math.PI / 2; brim.scale.set(1, 1.05, 1);
-    const cone = new THREE.Mesh(this._own(new THREE.ConeGeometry(0.31, 0.56, 16)), red);
-    cone.position.y = 0.26; cone.rotation.x = -0.28; cone.position.z = 0.07;
-    const pom = new THREE.Mesh(this._own(new THREE.SphereGeometry(0.085, 10, 8)), white);
-    pom.position.set(0, 0.46, 0.24);
-    hat.add(brim, cone, pom);
-    hat.position.set(0, 0.3, 0.0);   // oversized so it sits over the runner's own headwear
-    hat.scale.setScalar(1.7);
-    hat.rotation.x = 0.1;
-    this.avatar.head.add(hat);
-    this.hat = hat;
   }
 
   /* ----------------------------- interaction ----------------------------- */
@@ -774,14 +757,15 @@ export class LobbyScene {
       s.scale.set(u.size * f, u.size * f, 1);
     }
     if (this.heroStar) { this.heroStar.rotation.y = t * 0.9; }
-    // falling snow
+    // falling snow (constants hoisted out of the per-flake loop)
     {
       const a = this._snowGeo.attributes.position.array, sd = this._snowSeed;
-      for (let i = 0; i < this._snowN; i++) {
-        const k = i * 3;
-        a[k + 1] -= sd[k + 1] * dt;
-        a[k] += Math.sin(t * 0.7 + sd[k]) * sd[k + 2] * dt * 0.6;
-        if (a[k + 1] < 0) { a[k + 1] = 20 + Math.random() * 3; a[k] = (Math.random() - 0.5) * 44; }
+      const n = this._snowN, t07 = t * 0.7, swayDt = dt * 0.6;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const y = a[k + 1] - sd[k + 1] * dt;
+        a[k] += Math.sin(t07 + sd[k]) * sd[k + 2] * swayDt;
+        if (y < 0) { a[k + 1] = 20 + Math.random() * 3; a[k] = (Math.random() - 0.5) * 44; }
+        else a[k + 1] = y;
       }
       this._snowGeo.attributes.position.needsUpdate = true;
     }

@@ -8,6 +8,15 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.7.3',
+    date: '2026-12-09',
+    title: 'Hat off, lighter lobby',
+    items: [
+      { tag: 'fixed', text: 'The Santa hat is gone: your runner now shows their own gear in the lobby.' },
+      { tag: 'better', text: 'Lighter lobby: the snow animation does less work per frame, and the unused hat meshes and geometry are no longer created.' },
+    ],
+  },
+  {
     version: '4.7.2',
     date: '2026-12-07',
     title: 'Wild Vines, reworked',
