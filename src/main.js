@@ -285,7 +285,7 @@ $('resetBtn').addEventListener('click', () => {
 });
 
 /* ---------------- HUD ---------------- */
-const flashEl = $('portalFlash'), bannerEl = $('worldBanner'), worldSmallEl = $('worldSmall'), vineHintEl = $('vineHint');
+const flashEl = $('portalFlash'), bannerEl = $('worldBanner'), worldSmallEl = $('worldSmall'), vineHintEl = $('vineHint'), vineBarEl = $('vineBar'), vineFillEl = $('vineBarFill'), vineStreakEl = $('vineStreak'), vineStreakN = $('vineStreakN');
 function showBanner(world, small, name, hint) {
   worldSmallEl.textContent = small;
   $('worldName').textContent = name;
@@ -344,18 +344,30 @@ game.onEvent = (type, data) => {
   else if (type === 'powerup') toast(data.label);
   else if (type === 'shield-break') toast('Shield broken!');
   else if (type === 'combo-up') toast(`Combo x${data}`);
-  else if (type === 'crash') { music.setMode('lobby'); vineHintEl.classList.add('hidden'); }   // the beat drops out as you crash
+  else if (type === 'crash') { music.setMode('lobby'); resetVineUi(); }   // the beat drops out as you crash
   else if (type === 'vine-zone') {
-    showBanner('vine', 'Canopy ahead', 'Wild Vines', 'The vines carry you across. Tap or swipe up when the vine glows green for a Perfect release, swipe left or right to pick a lane');
+    showBanner('vine', 'Canopy ahead', 'Wild Vines', 'Tap as the ring closes and the vine glows green for a Perfect. Chain Perfects for a streak, and swipe to grab golden and diamond vines');
     vineHintEl.classList.remove('hidden', 'go');
   } else if (type === 'vine-sweet') vineHintEl.classList.toggle('go', !!data);
+  else if (type === 'vine-progress') {
+    if (data < 0) vineBarEl.classList.add('hidden');
+    else { vineBarEl.classList.remove('hidden'); vineFillEl.style.width = `${Math.round(data * 100)}%`; }
+  }
   else if (type === 'vine') {
-    if (data.kind === 'perfect') toast(data.streak > 1 ? `Perfect x${data.streak}! +${data.points}` : `Perfect! +${data.points}`);
+    if (data.kind === 'perfect') {
+      vineHintEl.classList.add('hidden');   // you have got the idea: get the hint out of the way
+      showStreak(data.streak, false);
+      toast(`Perfect! +${data.points}`);
+    }
+    else if (data.kind === 'streak') { showStreak(data.streak, true); toast(`Streak x${data.streak}! +${data.points}`); }
+    else if (data.kind === 'lost') showStreak(0, false, data.streak);
+    else if (data.kind === 'gem') toast(`Diamond vine! +${data.points}`);
     else if (data.kind === 'gold') toast(`Golden vine! +${data.points}`);
   }
   else if (type === 'route') {
-    showBanner('vine', 'Canopy crossed', 'Back on the route', data.bonus ? `Route bonus +${data.bonus}` : 'Keep running!');
-    vineHintEl.classList.add('hidden');
+    const sum = data.perfect ? `${data.vines} vines \u00b7 ${data.perfect} perfect \u00b7 best streak ${data.best}` : '';
+    showBanner('vine', 'Canopy crossed', 'Back on the route', data.bonus ? `Route bonus +${data.bonus}${sum ? ' \u00b7 ' + sum : ''}` : (sum || 'Keep running!'));
+    resetVineUi();
   }
   else if (type === 'portal-start') flashEl.classList.add('on');
   else if (type === 'portal-end') flashEl.classList.remove('on');
@@ -365,8 +377,26 @@ game.onEvent = (type, data) => {
   }
 };
 
-function resetWorldUi() {
+let streakTimer = 0;
+/** The Perfect streak badge: pops on every Perfect release (bigger on a milestone) and fades; shows "lost" when the streak breaks. */
+function showStreak(n, big, lost = 0) {
+  clearTimeout(streakTimer);
+  vineStreakEl.classList.remove('hidden', 'pop', 'big', 'lost');
+  vineStreakEl.querySelector('small').textContent = lost ? 'Streak lost' : n >= 3 ? 'Streak' : 'Perfect';
+  vineStreakN.textContent = lost ? `x${lost}` : `x${n}`;
+  void vineStreakEl.offsetWidth;
+  vineStreakEl.classList.add(lost ? 'lost' : 'pop');
+  if (big) vineStreakEl.classList.add('big');
+  streakTimer = setTimeout(() => vineStreakEl.classList.add('hidden'), lost ? 1100 : 1900);
+}
+function resetVineUi() {
+  clearTimeout(streakTimer);
   vineHintEl.classList.add('hidden'); vineHintEl.classList.remove('go');
+  vineBarEl.classList.add('hidden'); vineStreakEl.classList.add('hidden');
+}
+
+function resetWorldUi() {
+  resetVineUi();
   flashEl.classList.remove('on');
   bannerEl.classList.remove('show');
   music.setWorld(0);
