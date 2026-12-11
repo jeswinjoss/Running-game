@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { Character } from '../entities/Character.js';
 import { GlbCharacter } from '../entities/GlbCharacter.js';
 import { DEVICE } from './device.js';
 import { ParticleSystem } from '../entities/Particles.js';
@@ -8,7 +7,7 @@ import {
   createSky, createRays, createFireflies, createPhaseState,
 } from './gfx.js';
 
-const AVATAR_SCALE = 1.18;
+const AVATAR_SCALE = 1.18;           // on top of the model's own scale: about 2.9 m on the dais
 const DAIS_TOP = 0.5;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -558,9 +557,7 @@ export class LobbyScene {
   _buildAvatar() {
     this.avatarRoot = new THREE.Group();
     this.avatarRoot.position.set(0, DAIS_TOP, 0);
-    this.avatarProc = new Character();            // the built-in runner
-    this.avatarGlb = null;                        // the real 3D model, once it has loaded (see setSkin)
-    this.avatar = this.avatarProc;                // the one on show
+    this.avatar = new GlbCharacter();             // Explorer Jay, detailed version
     this.avatar.root.scale.setScalar(AVATAR_SCALE);
     this.avatarRoot.add(this.avatar.root);
     this.scene.add(this.avatarRoot);
@@ -621,33 +618,9 @@ export class LobbyScene {
   setLite(on) {
     if (on === this._lite) return;
     this._lite = on;
-    this.avatarProc.setOutlines(!on);
     this.keyLight.castShadow = !on;
     this.rays.group.visible = !on;
     this.motes.points.visible = !on;
-  }
-
-  /** Called when the selected runner changes. */
-  setSkin(colors, celebrate = true) {
-    if (colors.model && GlbCharacter.ready) {
-      if (!this.avatarGlb) {
-        this.avatarGlb = new GlbCharacter();
-        this.avatarGlb.root.scale.setScalar(AVATAR_SCALE * 0.92);   // the model is built a little larger than the procedural runners
-        this.avatarRoot.add(this.avatarGlb.root);
-      }
-      this.avatar = this.avatarGlb;
-    } else {
-      this.avatarProc.setSkin(colors);          // also the fallback while the model is still loading
-      this.avatar = this.avatarProc;
-    }
-    this.avatarProc.root.visible = this.avatar === this.avatarProc;
-    if (this.avatarGlb) this.avatarGlb.root.visible = this.avatar === this.avatarGlb;
-    this.avatar.setMode('idle');
-    if (celebrate && this.active) {
-      this.emoteMode = 'cheer';
-      this.emoteT = 1.0;
-      this._celebrate();
-    }
   }
 
   /** Called whenever the lobby becomes the visible view. */
@@ -689,9 +662,9 @@ export class LobbyScene {
     this.layout = {
       shift,
       camX: -1.35 * shift,
-      camY: lerp(2.7, 2.25, shift),
-      camZ: lerp(11.8, 9.2, shift),
-      lookY: lerp(2.35, 1.85, shift),
+      camY: lerp(2.6, 2.25, shift),
+      camZ: lerp(9.0, 8.2, shift),
+      lookY: lerp(2.05, 2.0, shift),
       fov: lerp(36, 32, shift),
     };
     this.camera.fov = this.layout.fov;
@@ -751,7 +724,6 @@ export class LobbyScene {
       yaw = faceYaw;
     }
     this.avatarRoot.rotation.y = yaw;
-    this.avatar.setLook(this._ptr.x * 0.9, this._ptr.y * 0.8);
     this._ctx.speed = this.introActive ? 1.35 : 1;
     this.avatar.update(dt, this._ctx);
 
@@ -812,8 +784,7 @@ export class LobbyScene {
     window.removeEventListener('pointerdown', this._onDown);
     window.removeEventListener('pointerup', this._onUp);
     window.removeEventListener('pointercancel', this._onUp);
-    this.avatarProc.dispose();
-    this.avatarGlb?.dispose();
+    this.avatar.dispose();
     this.particles.dispose();
     this.sky.dispose();
     this.rays.dispose();

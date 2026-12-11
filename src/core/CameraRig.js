@@ -4,7 +4,7 @@ import * as THREE from 'three';
 export class CameraRig {
   constructor(camera) {
     this.camera = camera;
-    this.offset = new THREE.Vector3(0, 3.5, 6.3);      // closer and lower than before: the runner fills more of the screen
+    this.offset = new THREE.Vector3(0, 3.8, 6.4);      // a little higher, so the taller runner does not hide the track ahead
     this.lookAhead = new THREE.Vector3(0, 1.7, -9);
     this.pos = new THREE.Vector3();
     this.look = new THREE.Vector3();

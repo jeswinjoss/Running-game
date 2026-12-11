@@ -4,7 +4,6 @@ import { CameraRig } from './CameraRig.js';
 import { LobbyScene } from './LobbyScene.js';
 import { Sfx } from './Sfx.js';
 import { GlbCharacter } from '../entities/GlbCharacter.js';
-import { renderCharacterThumbs } from './Thumbnails.js';
 import { setMaxAnisotropy } from './gfx.js';
 import { DEVICE } from './device.js';
 import { Player } from '../entities/Player.js';
@@ -22,7 +21,7 @@ export class Game {
     this.canvas = canvas;
     this.sfx = sfx;
     this.state = 'ready'; // ready (lobby) | running | paused | dying | gameover
-    this.characterName = 'Explorer';
+    this.characterName = 'Explorer Jay';
 
     // callbacks, wired up by main.js
     this.onScoreChange = null;   // (game) => void       only when a displayed number changes
@@ -146,27 +145,15 @@ export class Game {
 
   /* ---------------------------- public API ---------------------------- */
 
-  setCharacter(character, { celebrate = false } = {}) {
-    this.characterName = character.name;
-    this._character = character;
-    this.player.setSkin(character.colors);
-    this.lobby.setSkin(character.colors, celebrate);
-    if (character.colors.model && !GlbCharacter.ready) this.loadModels();   // shows the built-in runner until the model arrives
-  }
-
+  /* the runner model loads in the background; Play waits for it */
   get modelsReady() { return GlbCharacter.ready; }
 
   /** Load the real 3D runner model (once). Resolves when it is ready (or when it could not be loaded). */
   loadModels() {
     if (!this._models) {
       this._models = GlbCharacter.load().then((ok) => {
-        // the picked runner may be the model one: swap it in now that it exists (the lobby view, the run view, and warm its shaders)
-        if (ok && this._character?.colors.model) {
-          this.player.setSkin(this._character.colors);
-          this.lobby.setSkin(this._character.colors, false);
-          // new shaders (skinned mesh): prepare them too, but only if the first warm-up is already finished and nobody is running
-          if (this.isWarm && this.state === 'ready') { this._warm = null; this.isWarm = false; this.warmUp(); }
-        }
+        // new shaders (skinned mesh): prepare them too, but only if the first warm-up is already finished and nobody is running
+        if (ok && this.isWarm && this.state === 'ready') { this._warm = null; this.isWarm = false; this.warmUp(); }
         return ok;
       });
     }
@@ -181,13 +168,6 @@ export class Game {
     this.env.setShadows(mode !== 'low');
     this.env.setEffects(mode !== 'low');
     this._applyPixelRatio();
-  }
-
-  /** Render a portrait per character (used by the Characters menu). Also pre-compiles the character shaders. */
-  renderCharacterThumbs(characters) {
-    const canvases = renderCharacterThumbs(this.renderer, characters);
-    this._applyPixelRatio();      // thumbnails resized the canvas: put it back
-    return canvases;
   }
 
   showFps(on) { if (this.fpsEl) this.fpsEl.hidden = !on; }

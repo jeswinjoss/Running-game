@@ -125,7 +125,7 @@ export const VINES = {
   minSegments: 4, maxSegments: 16, // chasm length limits, in track segments
   rateDefault: 18,       // expected points per metre inside the chasm (adapts to the player)
   lead: 235,             // metres between the trigger and the chasm (the track ahead is already built)
-  ropeLen: 7, restHandsY: 2.6, handsOffset: 1.75,
+  ropeLen: 7, restHandsY: 2.6, handsOffset: 2.2,
   // the pendulum: caught behind the vine, swings through the bottom and lets go ahead of it
   gravity: 26, catchAngle: -0.55, peakAngle: 0.95, autoAngle: 0.75,
   sweetFrom: 0.35,       // from this rope angle until the auto release a tap / swipe is a PERFECT release

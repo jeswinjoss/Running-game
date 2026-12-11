@@ -8,6 +8,16 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.11.0',
+    date: '2026-12-11',
+    title: 'Meet Explorer Jay',
+    items: [
+      { tag: 'new', text: 'Explorer Jay is now the runner, replacing all previous characters.' },
+      { tag: 'better', text: 'She stands taller in the run and in the lobby.' },
+      { tag: 'better', text: 'Her model was optimised from about 586,000 triangles to 70,000 in the lobby and 28,000 during the run.' },
+    ],
+  },
+  {
     version: '4.10.1',
     date: '2026-12-11',
     title: 'Bigger, smoother runner',
