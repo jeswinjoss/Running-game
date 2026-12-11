@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Character } from './Character.js';
+import { GlbCharacter } from './GlbCharacter.js';
 import { PowerupFx } from './PowerupFx.js';
 import { LANE_WIDTH, PLAYER } from '../core/constants.js';
 
@@ -11,9 +12,10 @@ import { LANE_WIDTH, PLAYER } from '../core/constants.js';
 export class Player {
   constructor(skin) {
     this.group = new THREE.Group();            // world position (lane x, jump height y)
-    this.character = new Character(skin);
+    this.character = new Character(skin);      // the built-in procedural runner (always available)
     this.group.add(this.character.root);
-
+    this.glb = null;                            // the real 3D model, created once it has loaded and a model runner is picked
+    this.view = this.character;                 // whichever of the two is on screen
     // power-up visuals (shield shell, magnet field, score halo, pickup rings): see PowerupFx.js
     this.fx = new PowerupFx();
     this.group.add(this.fx.group);
@@ -41,7 +43,23 @@ export class Player {
     this.reset();
   }
 
-  setSkin(skin) { this.character.setSkin(skin); }
+  setSkin(skin) {
+    if (skin.model && GlbCharacter.ready) {
+      if (!this.glb) { this.glb = new GlbCharacter(); this.group.add(this.glb.root); }
+      this._useView(this.glb);
+    } else {
+      this.character.setSkin(skin);            // also the fallback while the model is still loading
+      this._useView(this.character);
+    }
+  }
+
+  _useView(v) {
+    if (this.view === v) return;
+    this.view = v;
+    this.character.root.visible = v === this.character;
+    if (this.glb) this.glb.root.visible = v === this.glb;
+    v.setMode(this.dead ? 'dead' : this.running ? 'run' : 'idle');
+  }
 
   /** Cheaper rendering for slow devices: drops the runner's outline pass. */
   setLite(on) { this.character.setOutlines(!on); }
@@ -71,13 +89,13 @@ export class Player {
     this.supported = true;     // is there ground under the runner? (false over the vine chasm)
     this.coyote = 0;
     this.fx.reset();
-    this.character.root.visible = true;
-    this.character.setMode('idle');
+    this.view.root.visible = true;
+    this.view.setMode('idle');
   }
 
   start() {
     this.running = true;
-    this.character.setMode('run');
+    this.view.setMode('run');
   }
 
   die() {
@@ -86,7 +104,7 @@ export class Player {
     this.sliding = false;
     this.swinging = false;
     this.flying = false;
-    this.character.setMode('dead');
+    this.view.setMode('dead');
   }
 
   setShield(on) { this.fx.active.shield = on; }
@@ -184,10 +202,10 @@ export class Player {
     else if (!this.grounded) mode = 'jump';
     else if (this.sliding) mode = 'slide';
     else if (this.running) mode = 'run';
-    this.character.setMode(mode);
+    this.view.setMode(mode);
     const c = this._ctx;
     c.speed = speedRatio; c.lateral = this._lateral; c.vy = this.vy; c.swing = this.swinging ? this.swingAngle : 0;
-    this.character.update(dt, c);
+    this.view.update(dt, c);
 
     // power-up rings follow the runner; the contact shadow stays on the ground and fades / shrinks as the runner leaves it
     this.fx.update(dt);
@@ -199,14 +217,15 @@ export class Player {
     // invulnerability flicker
     if (this.flicker > 0) {
       this.flicker -= dt;
-      this.character.root.visible = Math.floor(this.time * 18) % 2 === 0 || this.flicker <= 0;
-    } else if (!this.character.root.visible) {
-      this.character.root.visible = true;
+      this.view.root.visible = Math.floor(this.time * 18) % 2 === 0 || this.flicker <= 0;
+    } else if (!this.view.root.visible) {
+      this.view.root.visible = true;
     }
   }
 
   dispose() {
     this.character.dispose();
+    this.glb?.dispose();
     this.fx.dispose();
     this._blobGeo.dispose();
     this._blobMat.dispose();
