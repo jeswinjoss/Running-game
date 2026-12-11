@@ -479,8 +479,11 @@ async function play() {
   sfx.unlock(); sfx.click();
   closeDrawer();
   lobby.classList.add('hidden');
-  if (!game.isWarm) {
+  // the 3D runner must be in the scene before the warm-up, or its shaders compile in the middle of the first seconds of the run
+  const needModel = !!getCharacter(selectedId).colors.model && !game.modelsReady;
+  if (needModel || !game.isWarm) {
     showLoading();
+    if (needModel) await Promise.race([game.loadModels(), sleep(7000)]);
     // wait for the run scene, but never get stuck on a device where the warm-up cannot finish
     await Promise.race([game.warmUp(), sleep(8000)]);
     const left = LOADING_MIN_MS - (performance.now() - loadingSince);

@@ -421,7 +421,7 @@ details.release[open] summary { margin-bottom: 10px; }
 @media (prefers-reduced-motion: reduce) { .lobby::before, .lobby::after { animation: none; } }
 
 /* ---------- levels ---------- */
-.level-pill { position: absolute; left: 16px; top: calc(64px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.level-pill { position: absolute; left: 16px; top: calc(84px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; gap: 8px; pointer-events: none; }
 .level-pill b { font-family: var(--font-display); font-size: .8rem; color: var(--gold-hi); min-width: 3.4em; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 #3a2608; }
 .level-pill div { width: 74px; height: 6px; border-radius: 99px; background: rgba(0,0,0,.42); border: 1px solid var(--stone-line); overflow: hidden; }
 .level-pill i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #f6d57a, #ffb02e); will-change: width; }
