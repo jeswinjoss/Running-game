@@ -25,25 +25,16 @@ To use your own track instead: put an mp3/ogg in `public/audio/` and set `MUSIC.
 Browsers block audio until the first tap/click, so the music starts on the first interaction.
 
 ## Character
-Explorer Jay is the only runner: `public/models/jay.glb` (lobby) and `jay_lo.glb` (run, borrows the same textures). `src/entities/GlbCharacter.js` loads and animates her; adjust `MODEL_SCALE` there for height (and `VINES.handsOffset` to match).
+Explorer Jay is the only runner: `public/models/jay.glb` (lobby) and `jay_lo.glb` (run, borrows the same textures). `src/entities/GlbCharacter.js` loads and animates her; adjust `MODEL_SCALE` there for height.
 
 ## Saving
 `src/core/store.js` keeps one localStorage key, reads it once and batches writes.
 
 ## The 3D runner (v4.10.0)
-`public/models/man.glb` (detailed, lobby / portraits) and `man_lo.glb` (about a third of the triangles, no textures of its own; it borrows the detailed model's material, used during the run) are a rigged, skinned model with idle / walk / run / wave / jump clips. `src/entities/GlbCharacter.js` loads it once (lazily, with GLTFLoader) and gives every runner on screen its own skeleton clone; it has the same small API as the procedural `Character` (`setMode`, `update`, `root` ...), so `Player`, `LobbyScene` and `Thumbnails` swap between the two. A runner in `characters.js` whose `colors.model` is set uses it; the built-in runner is shown until the model has loaded or if it fails. Slide, crash and vine poses are body tilts on top of the clips. To use another model, replace the file and adjust `MODES` / `MODEL_SCALE` in `GlbCharacter.js`.
+`public/models/man.glb` (detailed, lobby / portraits) and `man_lo.glb` (about a third of the triangles, no textures of its own; it borrows the detailed model's material, used during the run) are a rigged, skinned model with idle / walk / run / wave / jump clips. `src/entities/GlbCharacter.js` loads it once (lazily, with GLTFLoader) and gives every runner on screen its own skeleton clone; it has the same small API as the procedural `Character` (`setMode`, `update`, `root` ...), so `Player`, `LobbyScene` and `Thumbnails` swap between the two. A runner in `characters.js` whose `colors.model` is set uses it; the built-in runner is shown until the model has loaded or if it fails. Slide and crash poses are body tilts on top of the clips. To use another model, replace the file and adjust `MODES` / `MODEL_SCALE` in `GlbCharacter.js`.
 
 ## Levels (v4.9.0)
 `LEVEL` in `src/core/constants.js`: a level every 350 m. `Game._updateLevel()` handles level-ups (bonus, guaranteed power-up via `spawner.forcePowerup`, `level` event for the HUD banner) and the special stretches `rush` (Coin Rush, every 3rd level) and `gauntlet` (every 4th) that `Spawner` reads from its context. Test quickly by editing `LEVEL.step`.
-
-## Wild Vines (5,000 - 9,000 points)
-Between the jungle and the Aurora Realm the path ends at a chasm crossed on a chain of vines. A few metres before the edge the runner is thrown to the first vine; from then on it swings, lets go and flies to the next row. Flights are scripted (a ballistic arc solved from the release point to the next catch point), so a vine is always caught and there are no obstacles in the section. Tap / swipe up / Up / Space while the vine glows green for a Perfect release (streak bonus, faster flight); swipe left / right to let go towards another lane, or to change lane in mid-air. The vine lets go by itself if nobody does.
-- `src/core/vineCourse.js` - pure logic: where the chasm starts and ends, row planning (every row has a vine in each lane at the same f, one of them sometimes golden), the end of the chasm is fitted so the last row sits `endMargin` before the exit, and the pendulum (`Swing`).
-- `src/core/vineRunner.js` - pure state machine (ground / fly / swing), input, scoring callbacks. No three.js, so it runs in Node: drive it with a stub player (`position`, `drive()`, flags) and a fake game loop to test it.
-- `src/entities/Vines.js` - `VineSystem`: instanced vine / branch visuals (about eight draw calls in total), the glow markers and the "grab here" ring.
-- `VINES` in `src/core/constants.js` holds every tunable (rope length, pendulum angles, perfect window, flight speeds, scores, chasm length limits).
-- The chasm length adapts: segments are decided as they are recycled, and the exit platform is placed when the projected score reaches `VINES.endScore`. Landing on it tops the score up to 9,000.
-- Test it quickly with `?score=4900` (jungle) in the URL.
 
 ## Worlds
 `WORLDS` in `src/core/constants.js` sets the score that opens each portal (Aurora Realm = 10,000). To test it quickly
