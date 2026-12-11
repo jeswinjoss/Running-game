@@ -51,6 +51,8 @@ export class PowerupPool {
     it.ring.material = this.mats[kind].ring;
     it.glow.material = this.mats[kind].glow;
     it.group.position.set(x, y, z);
+    it.spawnZ = z;
+    it.group.scale.setScalar(0.001);
     it.group.visible = true;
     it.active = true;
     return it;
@@ -69,6 +71,7 @@ export class PowerupPool {
       p.ring.rotation.x = Math.PI / 2 + Math.sin(this.time * 2) * 0.3;
       p.ring.rotation.z += dt * 1.4;
       p.group.position.y = 1.3 + Math.sin(this.time * 2.6 + p.group.position.x) * 0.18;
+      p.group.scale.setScalar(Math.max(0.001, Math.min(1, (z - p.spawnZ) / 10)));   // grows in, no pop
 
       if (Math.abs(p.group.position.x - px) < 1.15 && p.group.position.y > py - 0.5 && p.group.position.y < py + 2.5 && z > -1 && prevZ < 1) {
         p.active = false;

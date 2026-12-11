@@ -89,6 +89,8 @@ export class CoinPool {
       }
       d.position.set(this.x[i], this.y[i] + Math.sin(this.time * 3 + this.spin[i]) * 0.06, z);
       d.rotation.set(0, this.time * 4 + this.spin[i], 0);
+      const grow = Math.min(1, (z - SPAWN.farZ) / 10);   // coins scale in over their first 10 m instead of popping into view
+      d.scale.setScalar(grow > 0 ? grow : 0.001);
       d.updateMatrix();
       this.mesh.setMatrixAt(i, d.matrix);
     }

@@ -21,6 +21,8 @@ import { LANE_WIDTH, PLAYER, SPAWN, TRAP } from '../core/constants.js';
 const HALF_DEPTH = 0.55; // collision half-depth along z (obstacle + player body)
 const W = LANE_WIDTH - 0.3;
 const HIDDEN = new Set(['fire', 'spikes', 'flood']);
+const RISE_DEPTH = 4.2;   // metres below the floor an obstacle starts at
+const RISE_DIST = 16;     // metres it travels while rising
 const NO_NEAR = new Set(['blocker', 'fire']);   // nothing to "clear" in the air, so no close-call bonus
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -426,7 +428,8 @@ export class ObstaclePool {
     it.hidden = this.theme === 2 && HIDDEN.has(type);
     it.half = type === 'flood' ? TRAP.floodHalfDepth : HALF_DEPTH;
     it.state = 0; it.stateT = 0;
-    it.group.position.set(it.all ? 0 : lane * LANE_WIDTH, 0, z);
+    it.group.position.set(it.all ? 0 : lane * LANE_WIDTH, -RISE_DEPTH, z);   // starts buried, rises as it comes into view (no pop-in)
+    it.spawnZ = z;
     it.group.visible = true;
     for (const k in it.parts) it.parts[k].visible = k === type;
     it.type = type;
@@ -459,6 +462,10 @@ export class ObstaclePool {
       const prevZ = o.group.position.z;
       const z = prevZ + distance;
       o.group.position.z = z;
+      if (o.group.position.y < 0) {
+        const k = clamp((z - o.spawnZ) / RISE_DIST, 0, 1);
+        o.group.position.y = -RISE_DEPTH * (1 - k) * (1 - k);   // ease-out: slow at first, settled by the time it is in range
+      }
 
       if (o.hidden) {
         // dormant -> telegraph (harmless) -> armed (dangerous)
