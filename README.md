@@ -1,4 +1,4 @@
-# Temple Runner v4.10.0
+# Temple Runner v4.10.1
 
 Endless jungle-temple runner built with three.js + Vite.
 
@@ -32,7 +32,7 @@ Add or change runners in `src/core/characters.js`. `gear` picks the accessory se
 `src/core/store.js` keeps one localStorage key, reads it once and batches writes.
 
 ## The 3D runner (v4.10.0)
-`public/models/man.glb` is a rigged, skinned model with idle / walk / run / wave / jump clips. `src/entities/GlbCharacter.js` loads it once (lazily, with GLTFLoader) and gives every runner on screen its own skeleton clone; it has the same small API as the procedural `Character` (`setMode`, `update`, `root` ...), so `Player`, `LobbyScene` and `Thumbnails` swap between the two. A runner in `characters.js` whose `colors.model` is set uses it; the built-in runner is shown until the model has loaded or if it fails. Slide, crash and vine poses are body tilts on top of the clips. To use another model, replace the file and adjust `MODES` / `MODEL_SCALE` in `GlbCharacter.js`.
+`public/models/man.glb` (detailed, lobby / portraits) and `man_lo.glb` (about a third of the triangles, no textures of its own; it borrows the detailed model's material, used during the run) are a rigged, skinned model with idle / walk / run / wave / jump clips. `src/entities/GlbCharacter.js` loads it once (lazily, with GLTFLoader) and gives every runner on screen its own skeleton clone; it has the same small API as the procedural `Character` (`setMode`, `update`, `root` ...), so `Player`, `LobbyScene` and `Thumbnails` swap between the two. A runner in `characters.js` whose `colors.model` is set uses it; the built-in runner is shown until the model has loaded or if it fails. Slide, crash and vine poses are body tilts on top of the clips. To use another model, replace the file and adjust `MODES` / `MODEL_SCALE` in `GlbCharacter.js`.
 
 ## Levels (v4.9.0)
 `LEVEL` in `src/core/constants.js`: a level every 350 m. `Game._updateLevel()` handles level-ups (bonus, guaranteed power-up via `spawner.forcePowerup`, `level` event for the HUD banner) and the special stretches `rush` (Coin Rush, every 3rd level) and `gauntlet` (every 4th) that `Spawner` reads from its context. Test quickly by editing `LEVEL.step`.
