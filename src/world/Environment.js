@@ -25,7 +25,6 @@ export class Environment {
     this._phaseBase = 0;   // distance at which the current world began (its day cycle starts there)
     this.phase = createPhaseState();
     this._lastPhaseT = -1;
-    this.chasmAt = null;   // (fc) => boolean: should the segment centred at fc (metres run) be a chasm? (Wild Vines)
 
     this._setupSharedAssets();
     this._setupAtmosphere();
@@ -177,26 +176,17 @@ export class Environment {
 
     // merged, built-once path geometry (4 draw calls per segment)
     const grooveParts = [];
-    for (const x of [-LANE_WIDTH / 2, LANE_WIDTH / 2]) grooveParts.push(new THREE.BoxGeometry(0.07, 0.02, L).translate(x, 0.175, 0));
-    for (let i = 0; i < 6; i++) grooveParts.push(new THREE.BoxGeometry(W - 0.2, 0.02, 0.06).translate(0, 0.175, -L / 2 + (i + 0.5) * (L / 6)));
+    for (const x of [-LANE_WIDTH / 2, LANE_WIDTH / 2]) grooveParts.push(new THREE.BoxGeometry(0.07, 0.02, L).translate(x, 0.025, 0));
+    for (let i = 0; i < 6; i++) grooveParts.push(new THREE.BoxGeometry(W - 0.2, 0.02, 0.06).translate(0, 0.025, -L / 2 + (i + 0.5) * (L / 6)));
     const floorParts = [-1, 1].map((s) => new THREE.BoxGeometry(40, 0.3, L).translate(s * (W / 2 + 20), -0.15, 0));
     const curbParts = [-1, 1].map((s) => new THREE.BoxGeometry(0.6, 0.55, L).translate(s * (W / 2 + 0.2), 0.2, 0));
-    // Wild Vines: rock under the path / ground, and the abyss plane used where the path is missing
-    const skirtH = 9.2, skirtY = -0.05 - skirtH / 2;
-    const skirtSideParts = [-1, 1].map((s) => new THREE.BoxGeometry(40, skirtH, L).translate(s * (W / 2 + 20), skirtY, 0));
-    const pitGeo = new THREE.PlaneGeometry(W + 0.2, L);
-    pitGeo.rotateX(-Math.PI / 2);
-    pitGeo.translate(0, -9, 0);
     const merged = {
-      skirt: g(new THREE.BoxGeometry(W, skirtH, L).translate(0, skirtY, 0)),
-      skirtSides: g(mergeGeometries(skirtSideParts)),
-      pit: g(pitGeo),
-      seam: g(new THREE.BoxGeometry(W - 0.02, 0.2, L + 0.7).translate(0, 0.03, 0)),   // hidden under the path: fills the hairline cracks between segments
+      seam: g(new THREE.BoxGeometry(W - 0.02, 0.2, L + 0.7).translate(0, -0.12, 0)),   // hidden under the path: fills the hairline cracks between segments
       grooves: g(mergeGeometries(grooveParts)),
       floors: g(mergeGeometries(floorParts)),
       curbs: g(mergeGeometries(curbParts)),
     };
-    [...grooveParts, ...floorParts, ...curbParts, ...skirtSideParts].forEach((p) => p.dispose());
+    [...grooveParts, ...floorParts, ...curbParts].forEach((p) => p.dispose());
 
     // Aurora Realm materials / textures
     const crystalTex = this._own(makeCrystalPathTexture());
@@ -222,7 +212,8 @@ export class Environment {
       tex: { stoneObstacle: obstacleTex },
       glowCap,
       geo: {
-        path: g(new THREE.BoxGeometry(W, 0.3, L)),
+        // the top face is at y = 0: exactly where the runner's feet, the obstacles and the coins stand (it used to be at +0.15, which sank the runner's legs into the floor)
+        path: g(new THREE.BoxGeometry(W, 0.3, L).translate(0, -0.15, 0)),
         ...merged,
         trunk: g(new THREE.CylinderGeometry(0.28, 0.45, 4, 7)),
         canopy,
@@ -251,9 +242,6 @@ export class Environment {
       },
       mat: {
         stone: m({ color: 0xb4ab92, map: stoneTex, bumpMap: stoneBump, bumpScale: 1.6 }),
-        cliff: m({ color: 0x5a5440, flatShading: true }),
-        pit: this._own(new THREE.MeshBasicMaterial({ color: 0x0b1a14 })),
-        mist: this._own(new THREE.MeshBasicMaterial({ color: 0xbfe6c8, transparent: true, opacity: 0.22, depthWrite: false })),
         groove: m({ color: 0x4e473a }),
         grass: m({ color: 0xffffff, map: grassTex }),
         moss: m({ color: 0x5e7a3a, flatShading: true }),
@@ -325,16 +313,6 @@ export class Environment {
     this.applyPhase(0);
   }
 
-  /** Every segment back to solid ground (new run). */
-  clearChasm() { for (const seg of this.segments) if (seg.chasm) seg.setChasm(false); this.setVinesActive(false); }
-
-  /** Rock under the path (the cliff face at the chasm edge) is only drawn while the Wild Vines section is on. */
-  setVinesActive(on) {
-    if (this._vinesOn === on) return;
-    this._vinesOn = on;
-    for (const seg of this.segments) { seg.skirtOn = on; seg._applyChasm(); }
-  }
-
   setShadows(on) { this.sun.castShadow = on; }
   setEffects(on) { this._effects = on; this.fireflies.setVisible(on); if (!on) this.rays.group.visible = false; this._lastPhaseT = -1; }
 
@@ -351,7 +329,6 @@ export class Environment {
       if (seg.group.position.z > L * 1.5) {
         seg.group.position.z -= total;
         seg.randomize();
-        seg.setChasm(this.chasmAt ? this.chasmAt(distance + travel - seg.group.position.z) : false);
       }
     }
     this.applyPhase((((distance - this._phaseBase) / PHASE_LENGTH) % 1 + 1) % 1);
