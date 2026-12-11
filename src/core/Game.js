@@ -12,7 +12,7 @@ import { POWERUP_KINDS } from '../entities/Powerups.js';
 import { Environment } from '../world/Environment.js';
 import { Spawner } from '../world/Spawner.js';
 import { VineSystem } from '../entities/Vines.js';
-import { RUN, SCORE, POWERUP, COMBO, MILESTONE_STEP, WORLDS, PORTAL_TIME, VINES } from './constants.js';
+import { RUN, SCORE, POWERUP, COMBO, MILESTONE_STEP, WORLDS, PORTAL_TIME, VINES, LEVEL } from './constants.js';
 
 const DEATH_TIME = 0.9; // seconds of slow-motion tumble before the Game over screen
 
@@ -47,7 +47,7 @@ export class Game {
     canvas.addEventListener('webglcontextrestored', this._onContextRestored);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 260);
+    this.camera = new THREE.PerspectiveCamera(62, 1, 0.5, 260)   // near 0.5 (was 0.1): far better depth precision, no shimmering coplanar lines in the distance;
 
     this.env = new Environment(this.scene);
     this.spawner = new Spawner(this.scene, this.env.shared, this.env.glowTex);
@@ -77,7 +77,7 @@ export class Game {
 
     this.clock = new THREE.Clock();
     this.fpsEl = document.getElementById('fps');
-    this._pf = { frames: 0, time: 0, lastAdapt: 0 };
+    this._pf = { frames: 0, time: 0, lastAdapt: 0, low: 0, high: 0, settle: 0 };
     this.resScale = 1;
     // lobby frame pacing (see _lobbyFrame): stays at 0 (every frame) on any normal device
     this._lobby = { acc: 0, gap: 0, ema: 0, n: 0 };
@@ -207,6 +207,8 @@ export class Game {
     this._reset();
     this.lobby.leave();
     this.state = 'running';
+    this._pf.settle = 4;   // ignore the first seconds of fps samples (see _perf)
+    this._pf.low = this._pf.high = 0;
     this.player.start();
     this._emit('start');
   }
@@ -240,8 +242,13 @@ export class Game {
     this.comboTimer = 0;
     this.mult = 1;
     this.fx = { shield: false, magnet: 0, double: 0, invuln: 0 };
-    this.stats = { coins: 0, distance: 0, near: 0, maxCombo: 1, powerups: 0, shieldSaves: 0, score: 0, world: 0, vines: 0, perfect: 0, bestStreak: 0 };
+    this.stats = { coins: 0, distance: 0, near: 0, maxCombo: 1, powerups: 0, shieldSaves: 0, score: 0, world: 0, vines: 0, perfect: 0, bestStreak: 0, level: 1 };
     this.nextMilestone = MILESTONE_STEP;
+    this.level = 1;             // levels: see LEVEL in constants.js
+    this.levelProg = 0;         // 0..1 towards the next level (drives the HUD bar)
+    this.special = null;        // 'rush' (Coin Rush) | 'gauntlet' | null: the stretch the runner is in right now
+    this._specialShown = null;
+    this.stats.level = 1;
     this.deathTimer = 0;
     this._overT = 0;
     this._frozenDrawn = false;
@@ -249,7 +256,7 @@ export class Game {
     this._trailT = 0;
     this._vineProg = -1;
     this._fxAcc = 0;
-    this._shown = { score: -1, coins: -1, dist: -1, mult: -1 };
+    this._shown = { score: -1, coins: -1, dist: -1, mult: -1, level: -1, prog: -1 };
     if (this.world) this._setWorld(0, true);
     this.world = 0;
     this.vines.reset();
@@ -269,8 +276,9 @@ export class Game {
     this.score = Math.floor(this.scoreF);
     const d = Math.floor(this.distance);
     const s = this._shown;
-    if (s.score === this.score && s.coins === this.coins && s.dist === d && s.mult === this.mult) return;
-    s.score = this.score; s.coins = this.coins; s.dist = d; s.mult = this.mult;
+    const prog = Math.round(this.levelProg * 100);
+    if (s.score === this.score && s.coins === this.coins && s.dist === d && s.mult === this.mult && s.level === this.level && s.prog === prog) return;
+    s.score = this.score; s.coins = this.coins; s.dist = d; s.mult = this.mult; s.level = this.level; s.prog = prog;
     this.stats.score = this.score; this.stats.coins = this.coins; this.stats.distance = d;
     if (this.onScoreChange) this.onScoreChange(this);
   }
@@ -362,7 +370,7 @@ export class Game {
   _beginPortal(target = 1) {
     this.portal = PORTAL_TIME;
     this.portalTo = target;
-    this.spawner.clearAhead();
+    this.spawner.distanceToNext = 999;   // nothing new spawns while the flash plays; the track is cleared once the screen is covered (see _setWorld)
     this.particles.burst(this.player.position.x, 1.4, 0, target === 2 ? 0xffd070 : 0xc8a8ff, 40, 7, 1, -1, 0.6);
     this.cameraRig.kick(8);
     this.cameraRig.shake(0.35);
@@ -465,6 +473,40 @@ export class Game {
     this._evt('route', { bonus: Math.round(bonus + perfectBonus), vines: this.stats.vines, perfect: this.stats.perfect, best: this.stats.bestStreak });
   }
 
+  /**
+   * Levels. Every LEVEL.step metres: a level-up (bonus, fanfare, a guaranteed power-up ahead). Some levels open with a
+   * special stretch: Coin Rush (3, 6, 9 ...) or Gauntlet (4, 8, 12 ...). The spawner reads `special` to shape its patterns.
+   */
+  _specialFor(level, into) {
+    if (level % LEVEL.rushEvery === 0 && into < LEVEL.rushLength) return 'rush';
+    if (level % LEVEL.gauntletEvery === 0 && into < LEVEL.gauntletLength) return 'gauntlet';
+    return null;
+  }
+
+  _updateLevel() {
+    const lvl = 1 + Math.floor(this.distance / LEVEL.step);
+    const into = this.distance - (lvl - 1) * LEVEL.step;
+    this.levelProg = into / LEVEL.step;
+    // never run a special stretch on the vines, or while a portal is opening
+    const special = this.vines.busy || this.vines.blocksPatterns(this.distance + 112) || this.portal > 0 ? null : this._specialFor(lvl, into);
+    this.special = special;
+
+    if (lvl > this.level) {
+      this.level = lvl;
+      this.stats.level = lvl;
+      const bonus = LEVEL.bonus * lvl;
+      this.scoreF += bonus;
+      this.spawner.forcePowerup = true;          // a power-up shows up in the next pattern
+      this.sfx.milestone();
+      this.cameraRig.kick(5);
+      const p = this.player.position;
+      this.particles.burst(p.x, 1.4, 0, 0xfff0a0, 34, 6, 0.9, -2, 0.6);
+      this.particles.burst(p.x, 1.4, 0, 0x7dffc0, 20, 4, 0.8, -1, 0.6);
+      const next = this._specialFor(lvl, 0);
+      this._evt('level', { level: lvl, title: LEVEL.titles[Math.min(LEVEL.titles.length - 1, lvl - 1)], bonus, special: next });
+    }
+  }
+
   _onNear(n) {
     this.stats.near += n;
     this._bumpChain(COMBO.nearBonus * n);
@@ -523,9 +565,12 @@ export class Game {
     this.renderer.setPixelRatio(this.maxPR * this.resScale);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     // when the device is struggling (battery saver, or auto-quality had to cut the resolution) also drop the runner's outline pass
-    const lite = this.quality === 'low' || this.resScale < 0.8;
-    this.player.setLite(lite);
-    this.lobby.setLite(lite);
+    // hysteresis: the runner's outline pass turns off below 0.72 and only comes back above 0.9, so it never flickers on / off
+    if (this.resScale < 0.72) this._resLite = true;
+    else if (this.resScale > 0.9) this._resLite = false;
+    this._lite = this.quality === 'low' || !!this._resLite;
+    this.player.setLite(this._lite);
+    this.lobby.setLite(this._lite);
   }
 
   _onVisibility() {
@@ -542,14 +587,22 @@ export class Game {
     pf.frames = 0; pf.time = 0;
     if (this.fpsEl && !this.fpsEl.hidden) this.fpsEl.textContent = `${Math.round(fps)} fps`;
     if (this.quality !== 'auto' || document.hidden) return;
+    // the first seconds of a run (shaders, portal flash, vines) are not representative: ignore them
+    if (this.state !== 'running' || (pf.settle -= 1) > 0) { pf.low = pf.high = 0; return; }
     const now = performance.now();
-    if (fps < 42 && this.resScale > 0.65 && now - pf.lastAdapt > 2500) {
-      this.resScale = Math.max(0.65, this.resScale * 0.87);
-      pf.lastAdapt = now;
+    // Changing the resolution is visible (the picture softens / sharpens), so it needs a sustained slow period
+    // (3 s in a row) to go down and a long sustained fast one (12 s) to go back up, and the up step is small.
+    // The old 1-second trigger flip-flopped between two sizes, which looked like the screen pulsing.
+    pf.low = fps < 40 ? pf.low + 1 : 0;
+    pf.high = fps > 58 ? pf.high + 1 : 0;
+    if (pf.low >= 3 && this.resScale > 0.65 && now - pf.lastAdapt > 4000) {
+      this.resScale = Math.max(0.65, this.resScale * 0.85);
+      pf.lastAdapt = now; pf.low = 0; pf.downs = (pf.downs || 0) + 1;
       this._applyPixelRatio();
-    } else if (fps > 58 && this.resScale < 1 && now - pf.lastAdapt > 6000) {
-      this.resScale = Math.min(1, this.resScale * 1.08);
-      pf.lastAdapt = now;
+    } else if (pf.high >= (pf.downs ? 20 : 12) && this.resScale < 1 && now - pf.lastAdapt > 12000 && (pf.downs || 0) < 3) {
+      // once the scaler has had to step down 3 times the device clearly cannot hold full resolution: stop trying to go back up
+      this.resScale = Math.min(1, this.resScale * 1.06);
+      pf.lastAdapt = now; pf.high = 0;
       this._applyPixelRatio();
     }
   }
@@ -645,7 +698,8 @@ export class Game {
       }
 
       const { hit, near } = this.spawner.update(dt, travel, this.player, {
-        speedRatio, speed: this.speed, distance: this.distance, magnet: fx.magnet > 0, ignoreHits: fx.invuln > 0 || this.vines.busy,
+        speedRatio, speed: this.speed, distance: this.distance, magnet: fx.magnet > 0, ignoreHits: fx.invuln > 0 || this.vines.busy || this.portal > 0,
+        special: this.special, level: this.level,
         blockSpawn: this.vines.blocksPatterns(this.distance + 112),
       });
       if (near) this._onNear(near);
@@ -665,6 +719,7 @@ export class Game {
         this.distance += travel;
         this.vines.sync(this.distance, dt, this.player);
         this._vineFx(dt);
+        this._updateLevel();
         this.speed = Math.min(RUN.maxSpeed, RUN.baseSpeed + this.distance * RUN.speedPerDistance, this.vines.speedCap(this.distance));
         if (this.portal === 0 && !this.vines.blocksPortal()) { const tw = this._targetWorld(); if (tw > this.world) this._beginPortal(tw); }
         while (this.distance >= this.nextMilestone) {
@@ -696,6 +751,7 @@ export class Game {
 
     this.player.update(dt, speedRatio);
     this.cameraRig.update(dt, this.player, speedRatio);
+    this.env.sky.mesh.position.copy(this.camera.position);   // after the camera moved, so the sky never lags a frame behind
     this.particles.update(dt, travel);
   }
 

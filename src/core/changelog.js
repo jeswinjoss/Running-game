@@ -8,6 +8,19 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.9.0',
+    date: '2026-12-11',
+    title: 'Levels & a steadier screen',
+    items: [
+      { tag: 'new', text: 'Levels: every 350 m you level up, with a banner, a score bonus and a guaranteed power-up on the track ahead. A level bar and number sit under your score, and your level shows on the Run over screen.' },
+      { tag: 'new', text: 'Coin Rush (levels 3, 6, 9 ...): a stretch with almost nothing to dodge and snakes, walls and arcs of coins to chase. Gauntlet (levels 4, 8, 12 ...): tighter, denser obstacle patterns, always with an escape.' },
+      { tag: 'fixed', text: 'Obstacles, coins and power-ups no longer pop into view: they rise out of the ground and grow in as they approach.' },
+      { tag: 'fixed', text: 'The screen no longer pulses: automatic resolution scaling now needs a sustained slow or fast period before it changes, steps back up rarely and gently, and ignores the first seconds of a run. The runner outline no longer flips on and off at the edge of the threshold.' },
+      { tag: 'fixed', text: 'Thin flashing lines between track segments and shimmering grooves in the distance are gone (hidden underlay below the path, better depth precision).' },
+      { tag: 'fixed', text: 'The sky no longer jitters during camera shake, and the portal no longer wipes the track before the flash covers the screen. HUD boxes keep a steady width as numbers grow.' },
+    ],
+  },
+  {
     version: '4.8.0',
     date: '2026-12-09',
     title: 'Wild Vines, alive',

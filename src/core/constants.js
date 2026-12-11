@@ -56,6 +56,21 @@ export const COMBO = {
   max: 5,
 };
 
+/**
+ * Levels: every `step` metres the runner levels up (banner, bonus, a guaranteed power-up, a bit more danger).
+ * Special stretches rotate in: a Coin Rush (every 3rd level: nearly no obstacles, snakes and arcs of coins) and
+ * a Gauntlet (every 4th level: tighter, denser obstacle patterns; a Coin Rush wins when both would apply).
+ */
+export const LEVEL = {
+  step: 350,            // metres per level
+  rushEvery: 3,
+  gauntletEvery: 4,
+  rushLength: 150,      // metres of Coin Rush at the start of a rush level
+  gauntletLength: 170,  // metres of Gauntlet at the start of a gauntlet level
+  bonus: 150,           // score per level reached (times the level number)
+  titles: ['Warm-up', 'Explorer', 'Trailblazer', 'Temple Runner', 'Relic Hunter', 'Daredevil', 'Guardian', 'Legend', 'Mythic', 'Immortal'],
+};
+
 export const MILESTONE_STEP = 250;   // metres between milestone bonuses
 export const PHASE_LENGTH = 1600;    // metres for one full day -> night -> day cycle
 export const APP_STORAGE_PREFIX = 'temple-runner';
