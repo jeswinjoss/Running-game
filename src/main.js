@@ -6,6 +6,7 @@ import { Music } from './core/Music.js';
 import { store } from './core/store.js';
 import { CHANGELOG, APP_VERSION } from './core/changelog.js';
 import { POWERUP_KINDS } from './entities/Powerups.js';
+import { GlbCharacter } from './entities/GlbCharacter.js';
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) {
@@ -55,6 +56,7 @@ try {
   // only blame WebGL when it really is unavailable; any other startup bug gets its own message (and the real error text)
   let hasGL = false;
   try { const c = document.createElement('canvas'); hasGL = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { /* none */ }
+  $('loading').classList.remove('on');   // never leave the loading screen on top of an error message
   const box = el('div', 'fatal');
   box.setAttribute('role', 'alert');
   const link = el('a', '', 'Read how the game works');
@@ -390,6 +392,38 @@ function showLoading() { loadingSince = performance.now(); loadingEl.classList.a
 function hideLoading() { loadingEl.classList.remove('on'); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * First visit: the page opens on the loading screen (it is on in the HTML) and stays until the game is really ready: the lobby is
+ * built, Explorer Jay is downloaded and the run scene (shaders, textures, shadow maps) is warmed up, so the first Play is instant.
+ * A time limit stops it from ever trapping the player on a very slow device (Play then shows its own wait if needed).
+ */
+async function bootLoading() {
+  const fill = $('loadFill'), step = $('loadStep');
+  let pct = 0.12, phase = 0;
+  const STEPS = ['Waking up the jungle\u2026', 'Loading Explorer Jay\u2026', 'Preparing the temple, aurora and kingdom worlds\u2026', 'Almost there\u2026'];
+  const paint = () => {
+    fill.style.transform = `scaleX(${Math.min(1, pct).toFixed(3)})`;
+    if (step.textContent !== STEPS[phase]) step.textContent = STEPS[phase];
+  };
+  paint();
+  const started = performance.now();
+  const tick = setInterval(() => {
+    if (phase === 1) pct = Math.max(pct, 0.12 + 0.48 * GlbCharacter.progress);
+    else if (phase === 2) pct = Math.min(0.96, pct + (0.96 - pct) * 0.06);   // the warm-up has no real progress: ease towards the end
+    paint();
+  }, 120);
+  const slow = sleep(15000);
+  phase = 1; paint();
+  await Promise.race([game.loadModels(), slow]);
+  phase = 2; pct = Math.max(pct, 0.62); paint();
+  await Promise.race([game.warmUp(), slow]);
+  phase = 3; pct = 1; paint();
+  clearInterval(tick);
+  const left = 700 - (performance.now() - started);   // let the full bar be seen: no flash of a screen
+  if (left > 0) await sleep(left);
+  hideLoading();
+}
+
 /** From the lobby: the avatar sprints off and the camera pushes in, then the run begins. */
 async function play() {
   if (starting || game.state !== 'ready') return;
@@ -471,6 +505,7 @@ window.addEventListener('pageshow', (e) => {
 $('newsToast').classList.toggle('hidden', !hasUnseen());
 showLobby();
 game.run();
+bootLoading();
 // While the player is looking at the lobby: prepare the run scene first (so Play is instant), then pre-build the
 // Characters menu. Both wait for the browser to be idle and never run during a run.
 const whenIdle = window.requestIdleCallback ? (f) => window.requestIdleCallback(f, { timeout: 3000 }) : (f) => setTimeout(f, 1500);
