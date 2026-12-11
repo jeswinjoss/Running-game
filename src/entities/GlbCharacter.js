@@ -26,11 +26,13 @@ const TILT = {
   run: [-0.14, 0.05], slide: [1.12, 0.12], dead: [-1.35, 0.1],
 };
 
-const assets = { scene: null, lo: null, clips: null, promise: null, ready: false };
+const assets = { scene: null, lo: null, clips: null, promise: null, ready: false, progress: 0 };
 const clamp = THREE.MathUtils.clamp;
 
 export class GlbCharacter {
   static get ready() { return assets.ready; }
+  /** 0..1 download / setup progress of the runner model (for the loading screen). */
+  static get progress() { return assets.ready ? 1 : assets.progress; }
 
   /** Load (once) the model and its animations. Resolves to true when the model is usable. Never rejects. */
   static load() {
@@ -42,7 +44,8 @@ export class GlbCharacter {
           import('three/examples/jsm/utils/SkeletonUtils.js'),
         ]);
         assets.clone = clone;
-        const gltf = await new GLTFLoader().loadAsync(MODEL_URL);
+        const gltf = await new GLTFLoader().loadAsync(MODEL_URL, (e) => { if (e.total) assets.progress = Math.min(0.85, (e.loaded / e.total) * 0.85); });
+        assets.progress = Math.max(assets.progress, 0.85);
         gltf.scene.traverse((o) => {
           if (!o.isMesh) return;
           o.castShadow = true;
@@ -60,6 +63,16 @@ export class GlbCharacter {
         // the jump clip lifts the hips by ~0.4 m: the game's own jump physics already move the runner, so drop that track
         for (const clip of gltf.animations) {
           if (clip.name === 'jump') clip.tracks = clip.tracks.filter((t) => t.name !== 'hips.position');
+        }
+        // the idle clip sways the legs and hips by a few millimetres, which made the lobby runner look like he was floating:
+        // hold the hips and both legs at the first frame (the spine, arms and head keep the gentle breathing)
+        const idle = gltf.animations.find((c) => c.name === 'idle');
+        if (idle) {
+          for (const t of idle.tracks) {
+            if (!/^(hips\.position|upperLeg\.|lowerLeg\.|foot\.)/.test(t.name)) continue;
+            const n = t.getValueSize();
+            for (let i = n; i < t.values.length; i++) t.values[i] = t.values[i % n];
+          }
         }
         assets.scene = gltf.scene;
         assets.clips = Object.fromEntries(gltf.animations.map((c) => [c.name, c]));
