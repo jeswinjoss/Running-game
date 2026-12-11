@@ -8,6 +8,17 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.10.1',
+    date: '2026-12-11',
+    title: 'Bigger, smoother runner',
+    items: [
+      { tag: 'better', text: 'The runner is bigger on screen: the model is scaled up and the camera sits closer and lower, so he is easy to read at speed.' },
+      { tag: 'better', text: 'A lighter model is used during the run (about 35,000 triangles instead of 90,000, sharing the same textures), which cuts the cost of drawing and shadowing him. The detailed one stays in the lobby and the portraits.' },
+      { tag: 'better', text: 'Play waits for the runner model before the first run, so there is no stutter in the first seconds. On a struggling device the game now also turns off real-time shadows automatically.' },
+      { tag: 'fixed', text: 'White specks on the jacket and jeans (texture coordinates were smeared when the model was simplified). The level bar no longer overlaps the score boxes.' },
+    ],
+  },
+  {
     version: '4.10.0',
     date: '2026-12-11',
     title: 'A real runner',

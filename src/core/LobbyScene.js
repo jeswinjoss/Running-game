@@ -632,7 +632,7 @@ export class LobbyScene {
     if (colors.model && GlbCharacter.ready) {
       if (!this.avatarGlb) {
         this.avatarGlb = new GlbCharacter();
-        this.avatarGlb.root.scale.setScalar(AVATAR_SCALE);
+        this.avatarGlb.root.scale.setScalar(AVATAR_SCALE * 0.92);   // the model is built a little larger than the procedural runners
         this.avatarRoot.add(this.avatarGlb.root);
       }
       this.avatar = this.avatarGlb;

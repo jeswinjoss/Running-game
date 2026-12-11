@@ -154,6 +154,8 @@ export class Game {
     if (character.colors.model && !GlbCharacter.ready) this.loadModels();   // shows the built-in runner until the model arrives
   }
 
+  get modelsReady() { return GlbCharacter.ready; }
+
   /** Load the real 3D runner model (once). Resolves when it is ready (or when it could not be loaded). */
   loadModels() {
     if (!this._models) {
@@ -589,6 +591,8 @@ export class Game {
     if (this.resScale < 0.72) this._resLite = true;
     else if (this.resScale > 0.9) this._resLite = false;
     this._lite = this.quality === 'low' || !!this._resLite;
+    // a struggling device also stops drawing real-time shadows (the soft blob under the runner stays)
+    this.env.setShadows(this.quality !== 'low' && !(this.quality === 'auto' && this._resLite));
     this.player.setLite(this._lite);
     this.lobby.setLite(this._lite);
   }
