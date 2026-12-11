@@ -1,16 +1,13 @@
 import * as THREE from 'three';
 
 /**
- * A real, skinned 3D runner loaded from a glTF file (public/models/man.glb, rigged, with idle / walk / run / wave / jump clips).
- * It speaks the same small language as the procedural Character (root, setMode, setLook, update, setSkin, setOutlines, dispose),
- * so Player, the lobby and the portraits can use either one.
- *
- * The file is loaded once (GlbCharacter.load()), every runner on screen is a skeleton clone that shares the geometry,
- * materials and textures. Until it has loaded (or if it fails to load) the game keeps using the procedural runner.
+ * Explorer Jay: the game's only runner, a rigged glTF model with idle / walk / run / wave / jump clips.
+ * The files load once (GlbCharacter.load()); every instance is a skeleton clone sharing geometry, material and textures.
+ * An instance made before the load finishes attaches the model when it arrives (a plain capsule if it cannot be loaded).
  */
-const MODEL_URL = `${import.meta.env.BASE_URL}models/man.glb`;          // detailed (lobby, portraits): ~90k triangles
-const MODEL_LO_URL = `${import.meta.env.BASE_URL}models/man_lo.glb`;    // light (during the run): ~35k triangles, no textures of its own
-const MODEL_SCALE = 1.16;        // the model is 1.8 m tall; scaled to ~2.1 so the runner reads clearly at running distance
+const MODEL_URL = `${import.meta.env.BASE_URL}models/jay.glb`;          // lobby: 70k triangles + textures
+const MODEL_LO_URL = `${import.meta.env.BASE_URL}models/jay_lo.glb`;    // the run: 28k triangles, borrows the textures
+const MODEL_SCALE = 1.45;        // 1.7 m model -> about 2.45 m in the game world
 
 // what each game mode plays. hold: freeze the clip at that time (s). once: play through and stay on the last frame.
 const MODES = {
@@ -59,6 +56,7 @@ export class GlbCharacter {
           m.roughness = 0.85; m.roughnessMap = null;
           // a faint self-glow keeps the runner readable at night and in the dark worlds
           if (m.map) { m.emissive.set(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0.16; }
+          m.side = THREE.FrontSide;          // closed mesh: no need to shade the inside
           m.needsUpdate = true;
         });
         // the jump clip lifts the hips by ~0.4 m: the game's own jump physics already move the runner, so drop that track
@@ -90,18 +88,17 @@ export class GlbCharacter {
     return assets.promise;
   }
 
-  /** lod: 'hi' (lobby, portraits) or 'lo' (the run: cheaper to draw and to shadow). */
+  /** lod: 'hi' (lobby) or 'lo' (the run: cheaper to draw and to shadow). */
   constructor({ lod = 'hi' } = {}) {
-    if (!assets.ready) throw new Error('GlbCharacter.load() must finish first');
     this.root = new THREE.Group();
     this.tilt = new THREE.Group();            // pitch / roll / lift of the whole body (slide, fall, lane lean)
     this.facing = new THREE.Group();          // the model faces +z; the game runs down -z
     this.facing.rotation.y = Math.PI;
-    this.facing.scale.setScalar(MODEL_SCALE);
-    this.model = assets.clone(lod === 'lo' && assets.lo ? assets.lo : assets.scene);
-    this.facing.add(this.model);
     this.tilt.add(this.facing);
     this.root.add(this.tilt);
+    this.lod = lod;
+    this.model = null;
+    this.mixer = null;
 
     // read by the lobby for its celebration sparkles
     this.m = { accent: { color: new THREE.Color(0x6ee0ff) } };
@@ -110,22 +107,34 @@ export class GlbCharacter {
     this._applied = null;
     this.time = 0;
     this._pitch = 0; this._lift = 0; this._roll = 0;
-    this.mixer = new THREE.AnimationMixer(this.model);
     this.actions = {};
     this.weights = {};
+    this._target = {};
+    if (assets.ready) this._attach();
+    else GlbCharacter.load().then((ok) => (ok ? this._attach() : this._placeholder()));
+  }
+
+  _attach() {
+    if (this._disposed) return;
+    this.model = assets.clone(this.lod === 'lo' && assets.lo ? assets.lo : assets.scene);
+    this.facing.scale.setScalar(MODEL_SCALE);
+    this.facing.add(this.model);
+    this.mixer = new THREE.AnimationMixer(this.model);
     for (const [name, clip] of Object.entries(assets.clips)) {
       const a = this.mixer.clipAction(clip);
       a.play(); a.setEffectiveWeight(0);
       this.actions[name] = a; this.weights[name] = 0;
     }
-    this._target = {};
-    this.setMode('idle');
+    this._applied = null;
     this.snap();
   }
 
-  setSkin() {}            // the model has its own textures
-  setOutlines() {}        // and no ink outline
-  setLook() {}
+  _placeholder() {
+    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 1.4, 4, 12), new THREE.MeshLambertMaterial({ color: 0xb89a6a }));
+    mesh.position.y = 1.1;
+    this.facing.add(mesh);
+  }
+
 
   setMode(mode) {
     if (!MODES[mode]) mode = 'idle';
@@ -149,6 +158,7 @@ export class GlbCharacter {
 
   /** Jump straight to the current mode's pose (no blend): used for portraits. */
   snap() {
+    if (!this.mixer) return;
     if (this._applied !== this.mode) this._enter(this.mode);
     for (const n in this.actions) { this.weights[n] = this._target[n] || 0; this.actions[n].setEffectiveWeight(this.weights[n]); }
     this.mixer.update(0.0001);
@@ -157,10 +167,11 @@ export class GlbCharacter {
   }
 
   update(dt, ctx = {}) {
+    if (!this.mixer) return;
     this.time += dt;
     if (this._applied !== this.mode) this._enter(this.mode);
     const cfg = MODES[this.mode];
-    if (this.mode === 'run') this.actions.run.setEffectiveTimeScale(Math.sqrt(ctx.speed ?? 1));
+    if (this.mode === 'run') this.actions.run?.setEffectiveTimeScale(Math.sqrt(ctx.speed ?? 1));
 
     // crossfade by weight, quick for action modes, slower for idle
     const k = 1 - Math.exp(-(this.mode === 'idle' || this.mode === 'wave' ? 9 : 16) * dt);
@@ -185,8 +196,9 @@ export class GlbCharacter {
   }
 
   dispose() {
-    this.mixer.stopAllAction();
-    this.mixer.uncacheRoot(this.model);
+    this._disposed = true;
+    this.mixer?.stopAllAction();
+    this.mixer?.uncacheRoot(this.model);
     // geometry, materials and textures are shared by every clone and live as long as the page
   }
 }

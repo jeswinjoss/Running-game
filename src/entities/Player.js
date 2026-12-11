@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { Character } from './Character.js';
 import { GlbCharacter } from './GlbCharacter.js';
 import { PowerupFx } from './PowerupFx.js';
 import { LANE_WIDTH, PLAYER } from '../core/constants.js';
@@ -7,15 +6,13 @@ import { LANE_WIDTH, PLAYER } from '../core/constants.js';
 /**
  * Player controller: lane switching, jump / slide physics, input buffering and the
  * visual shield. The player stays at z = 0 while the world scrolls past.
- * All presentation is delegated to Character.
+ * All presentation is delegated to GlbCharacter.
  */
 export class Player {
-  constructor(skin) {
+  constructor() {
     this.group = new THREE.Group();            // world position (lane x, jump height y)
-    this.character = new Character(skin);      // the built-in procedural runner (always available)
-    this.group.add(this.character.root);
-    this.glb = null;                            // the real 3D model, created once it has loaded and a model runner is picked
-    this.view = this.character;                 // whichever of the two is on screen
+    this.view = new GlbCharacter({ lod: 'lo' });
+    this.group.add(this.view.root);
     // power-up visuals (shield shell, magnet field, score halo, pickup rings): see PowerupFx.js
     this.fx = new PowerupFx();
     this.group.add(this.fx.group);
@@ -42,27 +39,6 @@ export class Player {
     this._ctx = { speed: 1, lateral: 0, vy: 0, swing: 0 };
     this.reset();
   }
-
-  setSkin(skin) {
-    if (skin.model && GlbCharacter.ready) {
-      if (!this.glb) { this.glb = new GlbCharacter({ lod: 'lo' }); this.group.add(this.glb.root); }
-      this._useView(this.glb);
-    } else {
-      this.character.setSkin(skin);            // also the fallback while the model is still loading
-      this._useView(this.character);
-    }
-  }
-
-  _useView(v) {
-    if (this.view === v) return;
-    this.view = v;
-    this.character.root.visible = v === this.character;
-    if (this.glb) this.glb.root.visible = v === this.glb;
-    v.setMode(this.dead ? 'dead' : this.running ? 'run' : 'idle');
-  }
-
-  /** Cheaper rendering for slow devices: drops the runner's outline pass. */
-  setLite(on) { this.character.setOutlines(!on); }
 
   get position() { return this.group.position; }
   get height() { return this.group.position.y; }
@@ -224,8 +200,7 @@ export class Player {
   }
 
   dispose() {
-    this.character.dispose();
-    this.glb?.dispose();
+    this.view.dispose();
     this.fx.dispose();
     this._blobGeo.dispose();
     this._blobMat.dispose();
