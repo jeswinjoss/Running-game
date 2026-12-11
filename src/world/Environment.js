@@ -177,8 +177,8 @@ export class Environment {
 
     // merged, built-once path geometry (4 draw calls per segment)
     const grooveParts = [];
-    for (const x of [-LANE_WIDTH / 2, LANE_WIDTH / 2]) grooveParts.push(new THREE.BoxGeometry(0.07, 0.02, L).translate(x, 0.161, 0));
-    for (let i = 0; i < 6; i++) grooveParts.push(new THREE.BoxGeometry(W - 0.2, 0.02, 0.06).translate(0, 0.161, -L / 2 + (i + 0.5) * (L / 6)));
+    for (const x of [-LANE_WIDTH / 2, LANE_WIDTH / 2]) grooveParts.push(new THREE.BoxGeometry(0.07, 0.02, L).translate(x, 0.175, 0));
+    for (let i = 0; i < 6; i++) grooveParts.push(new THREE.BoxGeometry(W - 0.2, 0.02, 0.06).translate(0, 0.175, -L / 2 + (i + 0.5) * (L / 6)));
     const floorParts = [-1, 1].map((s) => new THREE.BoxGeometry(40, 0.3, L).translate(s * (W / 2 + 20), -0.15, 0));
     const curbParts = [-1, 1].map((s) => new THREE.BoxGeometry(0.6, 0.55, L).translate(s * (W / 2 + 0.2), 0.2, 0));
     // Wild Vines: rock under the path / ground, and the abyss plane used where the path is missing
@@ -191,6 +191,7 @@ export class Environment {
       skirt: g(new THREE.BoxGeometry(W, skirtH, L).translate(0, skirtY, 0)),
       skirtSides: g(mergeGeometries(skirtSideParts)),
       pit: g(pitGeo),
+      seam: g(new THREE.BoxGeometry(W - 0.02, 0.2, L + 0.7).translate(0, 0.03, 0)),   // hidden under the path: fills the hairline cracks between segments
       grooves: g(mergeGeometries(grooveParts)),
       floors: g(mergeGeometries(floorParts)),
       curbs: g(mergeGeometries(curbParts)),

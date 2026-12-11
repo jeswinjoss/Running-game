@@ -50,7 +50,10 @@ export class TrackSegment {
     this.curbs = new THREE.Mesh(geo.curbs, mat.moss);
     this.curbs.castShadow = true;
     this.curbs.receiveShadow = true;
-    this.group.add(this.path, this.grooves, this.floors, this.curbs);
+    // sits just under the path and overlaps its neighbours: where two segments meet by a float-rounding hair, this shows
+    // instead of the sky / fog, which used to flash as thin bright lines running across the track
+    this.seam = new THREE.Mesh(geo.seam, mat.stone);
+    this.group.add(this.path, this.seam, this.grooves, this.floors, this.curbs);
 
     // Wild Vines chasm: solid rock under the jungle path (its end face is the cliff at the edge of the chasm) ...
     this.skirt = new THREE.Mesh(geo.skirt, mat.cliff);
@@ -75,7 +78,7 @@ export class TrackSegment {
 
   _applyChasm() {
     const on = this.chasm, jungle = this.world === 0;
-    this.path.visible = this.grooves.visible = this.curbs.visible = !on;
+    this.path.visible = this.seam.visible = this.grooves.visible = this.curbs.visible = !on;
     this.skirt.visible = jungle && this.skirtOn && !on;
     this.skirtSides.visible = jungle && this.skirtOn;
     this.pit.visible = this.mist.visible = on;
@@ -154,6 +157,7 @@ export class TrackSegment {
     this.world = w;
     const { mat } = this.shared;
     this.path.material = w === 2 ? mat.kingdomPath : w ? mat.crystalPath : mat.stone;
+    this.seam.material = this.path.material;
     this.grooves.material = w === 2 ? mat.kingdomGroove : w ? mat.glowLine : mat.groove;
     this.floors.material = w === 2 ? mat.forest : w ? mat.cloud : mat.grass;
     this.curbs.material = w === 2 ? mat.kingdomCurb : w ? mat.crystalCurb : mat.moss;

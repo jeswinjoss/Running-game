@@ -18,6 +18,7 @@ export class Spawner {
     this.distanceToNext = SPAWN.minGap;
     this.lastPattern = '';
     this.world = 0;
+    this.forcePowerup = false;   // set on a level-up: the next pattern carries a power-up
   }
 
   /** Switch to another world's obstacles / coins. Clears the track ahead and leaves a short breather. */
@@ -42,6 +43,7 @@ export class Spawner {
     this.powerups.reset();
     this.distanceToNext = SPAWN.minGap;
     this.lastPattern = '';
+    this.forcePowerup = false;
     if (this.world !== 0) { this.world = 0; this.obstacles.setTheme(0); this.coins.setTheme(0); }
   }
 
@@ -57,7 +59,9 @@ export class Spawner {
       const extra = this._spawnPattern(ctx);
       // gaps grow with speed so the player always has similar reaction time
       const gap = SPAWN.minGap + Math.random() * (SPAWN.maxGap - SPAWN.minGap);
-      this.distanceToNext = gap * (0.85 + 0.4 * ctx.speedRatio) + extra;
+      // Gauntlet: obstacles come tighter. Coin Rush: a little tighter too, since there is little to dodge.
+      const squeeze = ctx.special === 'gauntlet' ? 0.78 : ctx.special === 'rush' ? 0.9 : 1;
+      this.distanceToNext = gap * (0.85 + 0.4 * ctx.speedRatio) * squeeze + extra;
     }
     const { hit, near } = this.obstacles.update(travel, player, ctx.ignoreHits, dt, ctx.speed);
     const coins = this.coins.update(dt, travel, player, ctx.magnet);
@@ -65,14 +69,25 @@ export class Spawner {
     return { hit, near, coins };
   }
 
-  _spawnPattern({ distance }) {
+  _spawnPattern({ distance, special }) {
     const z = SPAWN.farZ;
     const hard = Math.min(1, distance / 2500);   // difficulty ramps over the first 2.5 km
     let extra = 0;
     let roll = Math.random();
     let pattern;
 
-    if (this.world === 2) {
+    if (special === 'rush') {
+      // Coin Rush: almost nothing to dodge, lots of coins to chase (snakes, walls and arcs)
+      if (roll < 0.34) pattern = 'rushSnake';
+      else if (roll < 0.6) pattern = 'rushWall';
+      else if (roll < 0.82) pattern = 'arc';
+      else pattern = 'coins';
+    } else if (special === 'gauntlet') {
+      // Gauntlet: no breathers, tighter and denser, but there is always an escape
+      if (this.world === 2) pattern = roll < 0.3 ? 'trapMix' : roll < 0.5 ? 'trapFire' : roll < 0.7 ? 'trapSpikes' : roll < 0.85 ? 'slalom' : 'double';
+      else if (this.world === 1) pattern = roll < 0.3 ? 'double' : roll < 0.6 ? 'slalom' : roll < 0.8 ? 'wave' : 'single';
+      else pattern = roll < 0.12 ? 'single' : roll < 0.55 ? 'double' : 'slalom';
+    } else if (this.world === 2) {
       // Ancient Kingdom: a treasure hunt. Visible hazards, hidden traps that wake as you approach, and relics to find.
       if (roll < 0.1) pattern = 'coins';
       else if (roll < 0.18) pattern = 'arc';
@@ -98,7 +113,8 @@ export class Spawner {
     else if (roll < 0.62 - hard * 0.1) pattern = 'single';
     else if (roll < 0.86 - hard * 0.1 || distance < 350) pattern = 'double';
     else pattern = 'slalom';
-    if (pattern === this.lastPattern && pattern !== 'coins') pattern = 'coins';
+    if (pattern === this.lastPattern && pattern !== 'coins' && special !== 'gauntlet') pattern = 'coins';
+    else if (pattern === this.lastPattern && special === 'gauntlet' && pattern === 'slalom') pattern = 'double';   // two slaloms in a row is too much
     if (this.world === 2 && pattern.startsWith('trap') && this.lastPattern.startsWith('trap') && Math.random() < 0.6) pattern = 'coins'; // traps need room to breathe
     this.lastPattern = pattern;
 
@@ -112,6 +128,22 @@ export class Spawner {
             this.coins.spawn(lane * LANE_WIDTH, 1.1, z - i * 2);
           }
         } else this._coinLine(pick(LANES), z, 6);
+        break;
+      }
+      case 'rushSnake': {
+        // a long sine of coins weaving across all three lanes
+        const phase = Math.random() * Math.PI * 2;
+        for (let i = 0; i < 16; i++) {
+          const x = Math.sin(phase + i * 0.55) * LANE_WIDTH;
+          this.coins.spawn(x, 1.1, z - i * 1.7);
+        }
+        extra = 4;
+        break;
+      }
+      case 'rushWall': {
+        // three lines of coins side by side, with a short gap: pick your lane or sweep them all
+        for (const lane of LANES) this._coinLine(lane, z, lane === 0 ? 6 : 5);
+        extra = 2;
         break;
       }
       case 'arc': {
@@ -200,8 +232,10 @@ export class Spawner {
       }
     }
 
-    // occasionally a power-up floats in a safe lane (never more than one at a time)
-    if (distance > POWERUP.minDistance && Math.random() < POWERUP.spawnChance + hard * 0.03 && !this.powerups.anyActive()) {
+    // occasionally a power-up floats in a safe lane (never more than one at a time); a level-up always brings one
+    const forced = this.forcePowerup && !this.powerups.anyActive();
+    if (forced || (distance > POWERUP.minDistance && Math.random() < POWERUP.spawnChance + hard * 0.03 && !this.powerups.anyActive())) {
+      this.forcePowerup = false;
       const r = Math.random();
       const kind = r < 0.4 ? 'shield' : r < 0.7 ? 'magnet' : 'double';
       this.powerups.spawn(kind, pick(LANES) * LANE_WIDTH, z - 14);
