@@ -45,7 +45,7 @@ export class Player {
 
   setSkin(skin) {
     if (skin.model && GlbCharacter.ready) {
-      if (!this.glb) { this.glb = new GlbCharacter(); this.group.add(this.glb.root); }
+      if (!this.glb) { this.glb = new GlbCharacter({ lod: 'lo' }); this.group.add(this.glb.root); }
       this._useView(this.glb);
     } else {
       this.character.setSkin(skin);            // also the fallback while the model is still loading

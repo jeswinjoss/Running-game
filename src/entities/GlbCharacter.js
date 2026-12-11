@@ -8,8 +8,9 @@ import * as THREE from 'three';
  * The file is loaded once (GlbCharacter.load()), every runner on screen is a skeleton clone that shares the geometry,
  * materials and textures. Until it has loaded (or if it fails to load) the game keeps using the procedural runner.
  */
-const MODEL_URL = `${import.meta.env.BASE_URL}models/man.glb`;
-const MODEL_SCALE = 1.06;        // the model is 1.8 m tall; the procedural runners are a little taller
+const MODEL_URL = `${import.meta.env.BASE_URL}models/man.glb`;          // detailed (lobby, portraits): ~90k triangles
+const MODEL_LO_URL = `${import.meta.env.BASE_URL}models/man_lo.glb`;    // light (during the run): ~35k triangles, no textures of its own
+const MODEL_SCALE = 1.16;        // the model is 1.8 m tall; scaled to ~2.1 so the runner reads clearly at running distance
 
 // what each game mode plays. hold: freeze the clip at that time (s). once: play through and stay on the last frame.
 const MODES = {
@@ -30,7 +31,7 @@ const TILT = {
   run: [-0.14, 0], slide: [1.12, 0.12], dead: [-1.35, 0.1], swing: [0, 0], reach: [-0.4, 0],
 };
 
-const assets = { scene: null, clips: null, promise: null, ready: false };
+const assets = { scene: null, lo: null, clips: null, promise: null, ready: false };
 const clamp = THREE.MathUtils.clamp;
 
 export class GlbCharacter {
@@ -66,7 +67,21 @@ export class GlbCharacter {
         }
         assets.scene = gltf.scene;
         assets.clips = Object.fromEntries(gltf.animations.map((c) => [c.name, c]));
-        assets.ready = true;
+        // the light version: same skeleton and UVs, a quarter of the triangles. It borrows the detailed model's material
+        // (so the textures exist once on the GPU). If it cannot be loaded the detailed one is used everywhere.
+        try {
+          let mat = null;
+          gltf.scene.traverse((o) => { if (o.isMesh && !mat) mat = o.material; });
+          const lo = await new GLTFLoader().loadAsync(MODEL_LO_URL);
+          lo.scene.traverse((o) => {
+            if (!o.isMesh) return;
+            o.material.dispose();
+            o.material = mat;
+            o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
+          });
+          assets.lo = lo.scene;
+        } catch (err) { console.warn('Light runner model not available, using the detailed one', err); }
+        assets.ready = true;   // only now: runners made from here on get the light version
       } catch (err) {
         console.warn('Runner model could not be loaded, using the built-in runner', err);
       }
@@ -75,14 +90,15 @@ export class GlbCharacter {
     return assets.promise;
   }
 
-  constructor() {
+  /** lod: 'hi' (lobby, portraits) or 'lo' (the run: cheaper to draw and to shadow). */
+  constructor({ lod = 'hi' } = {}) {
     if (!assets.ready) throw new Error('GlbCharacter.load() must finish first');
     this.root = new THREE.Group();
     this.tilt = new THREE.Group();            // pitch / roll / lift of the whole body (slide, fall, lane lean)
     this.facing = new THREE.Group();          // the model faces +z; the game runs down -z
     this.facing.rotation.y = Math.PI;
     this.facing.scale.setScalar(MODEL_SCALE);
-    this.model = assets.clone(assets.scene);
+    this.model = assets.clone(lod === 'lo' && assets.lo ? assets.lo : assets.scene);
     this.facing.add(this.model);
     this.tilt.add(this.facing);
     this.root.add(this.tilt);
