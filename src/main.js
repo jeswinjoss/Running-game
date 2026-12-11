@@ -251,7 +251,7 @@ $('resetBtn').addEventListener('click', () => {
 });
 
 /* ---------------- HUD ---------------- */
-const flashEl = $('portalFlash'), bannerEl = $('worldBanner'), worldSmallEl = $('worldSmall'), vineHintEl = $('vineHint'), vineBarEl = $('vineBar'), vineFillEl = $('vineBarFill'), vineStreakEl = $('vineStreak'), vineStreakN = $('vineStreakN');
+const flashEl = $('portalFlash'), bannerEl = $('worldBanner'), worldSmallEl = $('worldSmall');
 function showBanner(world, small, name, hint) {
   worldSmallEl.textContent = small;
   $('worldName').textContent = name;
@@ -333,31 +333,7 @@ game.onEvent = (type, data) => {
   else if (type === 'powerup') toast(data.label);
   else if (type === 'shield-break') toast('Shield broken!');
   else if (type === 'combo-up') toast(`Combo x${data}`);
-  else if (type === 'crash') { music.setMode('lobby'); resetVineUi(); }   // the beat drops out as you crash
-  else if (type === 'vine-zone') {
-    showBanner('vine', 'Canopy ahead', 'Wild Vines', 'Tap as the ring closes and the vine glows green for a Perfect. Chain Perfects for a streak, and swipe to grab golden and diamond vines');
-    vineHintEl.classList.remove('hidden', 'go');
-  } else if (type === 'vine-sweet') vineHintEl.classList.toggle('go', !!data);
-  else if (type === 'vine-progress') {
-    if (data < 0) vineBarEl.classList.add('hidden');
-    else { vineBarEl.classList.remove('hidden'); vineFillEl.style.width = `${Math.round(data * 100)}%`; }
-  }
-  else if (type === 'vine') {
-    if (data.kind === 'perfect') {
-      vineHintEl.classList.add('hidden');   // you have got the idea: get the hint out of the way
-      showStreak(data.streak, false);
-      toast(`Perfect! +${data.points}`);
-    }
-    else if (data.kind === 'streak') { showStreak(data.streak, true); toast(`Streak x${data.streak}! +${data.points}`); }
-    else if (data.kind === 'lost') showStreak(0, false, data.streak);
-    else if (data.kind === 'gem') toast(`Diamond vine! +${data.points}`);
-    else if (data.kind === 'gold') toast(`Golden vine! +${data.points}`);
-  }
-  else if (type === 'route') {
-    const sum = data.perfect ? `${data.vines} vines \u00b7 ${data.perfect} perfect \u00b7 best streak ${data.best}` : '';
-    showBanner('vine', 'Canopy crossed', 'Back on the route', data.bonus ? `Route bonus +${data.bonus}${sum ? ' \u00b7 ' + sum : ''}` : (sum || 'Keep running!'));
-    resetVineUi();
-  }
+  else if (type === 'crash') music.setMode('lobby');   // the beat drops out as you crash
   else if (type === 'level') showLevelUp(data);
   else if (type === 'portal-start') flashEl.classList.add('on');
   else if (type === 'portal-end') flashEl.classList.remove('on');
@@ -367,26 +343,7 @@ game.onEvent = (type, data) => {
   }
 };
 
-let streakTimer = 0;
-/** The Perfect streak badge: pops on every Perfect release (bigger on a milestone) and fades; shows "lost" when the streak breaks. */
-function showStreak(n, big, lost = 0) {
-  clearTimeout(streakTimer);
-  vineStreakEl.classList.remove('hidden', 'pop', 'big', 'lost');
-  vineStreakEl.querySelector('small').textContent = lost ? 'Streak lost' : n >= 3 ? 'Streak' : 'Perfect';
-  vineStreakN.textContent = lost ? `x${lost}` : `x${n}`;
-  void vineStreakEl.offsetWidth;
-  vineStreakEl.classList.add(lost ? 'lost' : 'pop');
-  if (big) vineStreakEl.classList.add('big');
-  streakTimer = setTimeout(() => vineStreakEl.classList.add('hidden'), lost ? 1100 : 1900);
-}
-function resetVineUi() {
-  clearTimeout(streakTimer);
-  vineHintEl.classList.add('hidden'); vineHintEl.classList.remove('go');
-  vineBarEl.classList.add('hidden'); vineStreakEl.classList.add('hidden');
-}
-
 function resetWorldUi() {
-  resetVineUi();
   clearTimeout(levelTimer); levelUpEl.className = 'level-up'; specialShown = null; levelTagEl.className = '';
   flashEl.classList.remove('on');
   bannerEl.classList.remove('show');
@@ -489,8 +446,8 @@ function finishRun(g) {
   $('finalNear').textContent = s.near;
   $('finalLevel').textContent = s.level || 1;
   const fw = $('finalWorld');
-  fw.classList.toggle('hidden', !(s.world || s.vines));
-  fw.textContent = s.world === 2 ? 'Reached the Ancient Kingdom' : s.world ? 'Reached the Aurora Realm' : s.vines ? `Swung across ${s.vines} ${s.vines === 1 ? 'vine' : 'vines'}` : '';
+  fw.classList.toggle('hidden', !s.world);
+  fw.textContent = s.world === 2 ? 'Reached the Ancient Kingdom' : s.world ? 'Reached the Aurora Realm' : '';
   $('recordBadge').classList.toggle('hidden', !(result.isBest && s.score > 0));
   $('bestHint').textContent = result.rank > 0 ? `Leaderboard rank #${result.rank} \u00b7 Best: ${fmt(leaderboard.best())}` : `Best so far: ${fmt(leaderboard.best())}`;
   const list = $('goalsDone');
