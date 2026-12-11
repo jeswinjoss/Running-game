@@ -85,6 +85,12 @@ export class Player {
 
   setShield(on) { this.fx.active.shield = on; }
 
+  /** Cheaper look for slow devices (Battery saver / auto-quality cut resolution). The GLB runner has no outline pass, so this only forwards if the view supports it. */
+  setLite(on) {
+    this._lite = !!on;
+    this.view.setLite?.(this._lite);
+  }
+
   moveLeft() { if (this.dead || this.swinging || this.flying) return; if (this.lane > -1) { this.lane--; this.targetX = this.lane * LANE_WIDTH; this.onLane?.(); } }
   moveRight() { if (this.dead || this.swinging || this.flying) return; if (this.lane < 1) { this.lane++; this.targetX = this.lane * LANE_WIDTH; this.onLane?.(); } }
 
