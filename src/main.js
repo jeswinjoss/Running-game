@@ -4,7 +4,6 @@ import { Profile, Goals } from './core/Storage.js';
 import { Sfx } from './core/Sfx.js';
 import { Music } from './core/Music.js';
 import { store } from './core/store.js';
-import { CHARACTERS, getCharacter, toHex } from './core/characters.js';
 import { CHANGELOG, APP_VERSION } from './core/changelog.js';
 import { POWERUP_KINDS } from './entities/Powerups.js';
 
@@ -67,7 +66,6 @@ const lobby = $('lobby');
 const hud = $('hud');
 const screens = { pause: $('pause'), gameover: $('gameover') };
 
-let selectedId = getCharacter(profile.get('character')).id;
 let lastStats = null;   // stats of the most recent run, used for goal progress display
 let starting = false;
 
@@ -96,7 +94,7 @@ function markNewsSeen() {
 const drawer = $('drawer');
 const scrim = $('scrim');
 const menuBtn = $('menuBtn');
-const VIEW_TITLES = { menu: 'Menu', characters: 'Characters', leaderboard: 'Leaderboard', goals: 'Daily goals', news: "What's new", settings: 'Settings' };
+const VIEW_TITLES = { menu: 'Menu', leaderboard: 'Leaderboard', goals: 'Daily goals', news: "What's new", settings: 'Settings' };
 let drawerOpen = false;
 let currentView = 'menu';
 
@@ -106,7 +104,6 @@ function openView(name) {
   $('drawerTitle').textContent = VIEW_TITLES[name];
   $('drawerBack').classList.toggle('hidden', name === 'menu');
   $('drawerBody')?.scrollTo?.(0, 0);
-  if (name === 'characters') buildCharGrid();
   if (name === 'leaderboard') renderLeaderboard();
   if (name === 'goals') renderGoals();
   if (name === 'news') { renderNews(); markNewsSeen(); }
@@ -156,50 +153,10 @@ function prefetchAbout() {
 }
 $('versionLabel').textContent = `Temple Runner v${APP_VERSION}`;
 
-/* ---------------- characters ---------------- */
-const charGrid = $('charGrid');
-let charGridBuilt = false;
-// One portrait render per runner. Built once, when the browser is idle or the Characters menu is first opened,
-// so these renders never delay the first paint or the first lobby frame.
-function buildCharGrid() {
-  if (charGridBuilt) return;
-  charGridBuilt = true;
-  // the model runner's portrait needs the model: wait for it (the grid is built right after, with or without it)
-  game.loadModels().then(buildCharGridNow, buildCharGridNow);
-}
-function buildCharGridNow() {
-  if (game.state !== 'ready') { setTimeout(buildCharGridNow, 1500); return; }   // never render portraits during a run
-  const thumbs = game.renderCharacterThumbs(CHARACTERS);
-  CHARACTERS.forEach((c, i) => {
-  const card = el('button', 'char-card');
-  card.dataset.id = c.id;
-  card.setAttribute('aria-label', `${c.name}: ${c.tag}`);
-  const thumb = thumbs[i];
-  thumb.className = 'char-thumb';
-  card.append(thumb, el('span', 'pick', '\u2713'), el('h3', '', c.name), el('p', '', c.tag));
-  card.addEventListener('click', () => { sfx.click(); selectCharacter(c.id, true); });
-  charGrid.appendChild(card);
-  });
-  [...charGrid.children].forEach((card) => card.classList.toggle('selected', card.dataset.id === selectedId));
-}
+const toHex = (n) => `#${n.toString(16).padStart(6, '0')}`;
 
-function selectCharacter(id, celebrate = false) {
-  selectedId = id;
-  profile.set('character', id);
-  const c = getCharacter(id);
-  [...charGrid.children].forEach((card) => card.classList.toggle('selected', card.dataset.id === id));
-  game.setCharacter(c, { celebrate });
-  $('previewName').textContent = c.name;
-  $('previewTag').textContent = c.tag;
-}
-function stepCharacter(dir) {
-  sfx.unlock(); sfx.click();
-  const i = CHARACTERS.findIndex((c) => c.id === selectedId);
-  selectCharacter(CHARACTERS[(i + dir + CHARACTERS.length) % CHARACTERS.length].id, true);
-}
-$('prevChar').addEventListener('click', () => stepCharacter(-1));
-$('nextChar').addEventListener('click', () => stepCharacter(1));
-selectCharacter(selectedId);
+/* ---------------- runner ---------------- */
+game.loadModels();
 
 /* ---------------- leaderboard / goals / news renderers ---------------- */
 function renderLeaderboard() {
@@ -457,7 +414,7 @@ function startRun() {
   lobby.classList.add('hidden');
   hud.classList.remove('hidden');
   fxKey = ''; fxRow.replaceChildren(); comboShown = 1; comboEl.classList.add('hidden');
-  game.setCharacter(getCharacter(selectedId));
+  game.loadModels();
   game.start();
 }
 
@@ -480,7 +437,7 @@ async function play() {
   closeDrawer();
   lobby.classList.add('hidden');
   // the 3D runner must be in the scene before the warm-up, or its shaders compile in the middle of the first seconds of the run
-  const needModel = !!getCharacter(selectedId).colors.model && !game.modelsReady;
+  const needModel = !game.modelsReady;
   if (needModel || !game.isWarm) {
     showLoading();
     if (needModel) await Promise.race([game.loadModels(), sleep(7000)]);
@@ -558,7 +515,7 @@ game.run();
 const whenIdle = window.requestIdleCallback ? (f) => window.requestIdleCallback(f, { timeout: 3000 }) : (f) => setTimeout(f, 1500);
 whenIdle(() => {
   if (game.state !== 'ready') return;
-  game.warmUp().then(() => whenIdle(() => { if (game.state === 'ready') buildCharGrid(); }));
+  game.warmUp();
 });
 // Play was tapped while the game was still loading: honour it now
 if (playTappedEarly) $('playBtn').click();

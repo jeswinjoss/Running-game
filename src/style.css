@@ -225,6 +225,7 @@ button { font-family: inherit; }
 .tagline { font-size: 1.02rem; line-height: 1.5; opacity: .9; max-width: 40ch; margin: 0 0 24px; text-shadow: 0 1px 8px #000; }
 
 .char-switch {
+  padding: 8px 22px !important;
   position: absolute; bottom: calc(env(safe-area-inset-bottom, 0px) + 5vh); left: 62%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 14px; padding: 8px 10px; background: var(--jade-glass-strong);
   border: 1px solid var(--stone-line); border-radius: 999px; backdrop-filter: blur(8px);
