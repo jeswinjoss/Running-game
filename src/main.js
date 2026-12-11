@@ -164,6 +164,11 @@ let charGridBuilt = false;
 function buildCharGrid() {
   if (charGridBuilt) return;
   charGridBuilt = true;
+  // the model runner's portrait needs the model: wait for it (the grid is built right after, with or without it)
+  game.loadModels().then(buildCharGridNow, buildCharGridNow);
+}
+function buildCharGridNow() {
+  if (game.state !== 'ready') { setTimeout(buildCharGridNow, 1500); return; }   // never render portraits during a run
   const thumbs = game.renderCharacterThumbs(CHARACTERS);
   CHARACTERS.forEach((c, i) => {
   const card = el('button', 'char-card');
