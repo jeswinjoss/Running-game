@@ -24,9 +24,8 @@ To use your own track instead: put an mp3/ogg in `public/audio/` and set `MUSIC.
 `src/core/constants.js`. It will loop, pause with the game, and respect the Music toggle.
 Browsers block audio until the first tap/click, so the music starts on the first interaction.
 
-## Characters
-Add or change runners in `src/core/characters.js`. `gear` picks the accessory set
-(`explorer | ranger | scout | relic`); new gear sets are small methods in `src/entities/Character.js`.
+## Character
+Explorer Jay is the only runner: `public/models/jay.glb` (lobby) and `jay_lo.glb` (run, borrows the same textures). `src/entities/GlbCharacter.js` loads and animates her; adjust `MODEL_SCALE` there for height (and `VINES.handsOffset` to match).
 
 ## Saving
 `src/core/store.js` keeps one localStorage key, reads it once and batches writes.
@@ -65,7 +64,6 @@ open the game with `?score=9900` (every run then starts with that score). World 
 ## Performance notes
 - `Game.warmUp()` prepares the run scene while the lobby is shown (all objects made visible, `compileAsync`, one hidden frame). `main.js` calls it when the browser is idle; if Play is pressed first, the `#loading` ("Loading game...") screen covers the wait. Anything new added to the run scene is warmed automatically.
 - `src/main.js` builds the 3D game in `boot()`, started right after the first paint, so the static lobby shows immediately. A Play tap during loading is remembered and honoured.
-- The Characters menu portraits are rendered when the browser is idle (or when the menu is first opened), not at startup.
 - Lobby frame pacing (`Game._lobbyFrame`): normal devices render every frame; if a frame is very expensive (software rendering, very weak phones) it renders less often and, in Auto quality, lowers the resolution once.
 - Tag Manager loads after the page `load` event when idle. The AdSense tag stays in `<head>` as Google requires for verification.
 - `vite.config.js` inlines the small built CSS file into `index.html` (no extra render-blocking request).

@@ -128,9 +128,7 @@
     </section>
 
     <div class="char-switch">
-      <button class="arrow" id="prevChar" aria-label="Previous runner">&lsaquo;</button>
-      <div class="char-name"><span id="previewName">Explorer</span><small id="previewTag">The original</small></div>
-      <button class="arrow" id="nextChar" aria-label="Next runner">&rsaquo;</button>
+      <div class="char-name"><span>Explorer Jay</span><small>Jungle explorer</small></div>
     </div>
     <p class="drag-hint">Drag to spin &middot; tap to say hi</p>
 
@@ -156,7 +154,6 @@
 
       <div class="drawer-body" id="drawerBody">
         <nav class="dview active" id="view-menu">
-          <button class="menu-row" data-view="characters"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg><span>Characters</span><i></i></button>
           <button class="menu-row" data-view="leaderboard"><svg viewBox="0 0 24 24"><path d="M7 21V10M12 21V3M17 21v-7"/></svg><span>Leaderboard</span><i></i></button>
           <button class="menu-row" data-view="goals"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Daily goals</span><em id="goalsCount"></em><i></i></button>
           <button class="menu-row" data-view="news"><svg viewBox="0 0 24 24"><path d="M4 4h16v14l-4 2H4z"/><path d="M8 9h8M8 13h5"/></svg><span>What's new</span><em class="dot hidden" id="newsDot">NEW</em><i></i></button>
@@ -164,11 +161,6 @@
           <button class="menu-row" data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Settings</span><i></i></button>
           <p class="version" id="versionLabel"></p>
         </nav>
-
-        <div class="dview" id="view-characters">
-          <p class="panel-sub">Every outfit runs the same &mdash; pick the one that feels like you.</p>
-          <div class="char-grid" id="charGrid"></div>
-        </div>
 
         <div class="dview" id="view-leaderboard">
           <p class="panel-sub">Your best runs on this device.</p>
