@@ -1,4 +1,4 @@
-# Temple Runner v4.8.0
+# Temple Runner v4.9.0
 
 Endless jungle-temple runner built with three.js + Vite.
 
@@ -30,6 +30,9 @@ Add or change runners in `src/core/characters.js`. `gear` picks the accessory se
 
 ## Saving
 `src/core/store.js` keeps one localStorage key, reads it once and batches writes.
+
+## Levels (v4.9.0)
+`LEVEL` in `src/core/constants.js`: a level every 350 m. `Game._updateLevel()` handles level-ups (bonus, guaranteed power-up via `spawner.forcePowerup`, `level` event for the HUD banner) and the special stretches `rush` (Coin Rush, every 3rd level) and `gauntlet` (every 4th) that `Spawner` reads from its context. Test quickly by editing `LEVEL.step`.
 
 ## Wild Vines (5,000 - 9,000 points)
 Between the jungle and the Aurora Realm the path ends at a chasm crossed on a chain of vines. A few metres before the edge the runner is thrown to the first vine; from then on it swings, lets go and flies to the next row. Flights are scripted (a ballistic arc solved from the release point to the next catch point), so a vine is always caught and there are no obstacles in the section. Tap / swipe up / Up / Space while the vine glows green for a Perfect release (streak bonus, faster flight); swipe left / right to let go towards another lane, or to change lane in mid-air. The vine lets go by itself if nobody does.
