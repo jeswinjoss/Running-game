@@ -12,6 +12,8 @@ export const CHANGELOG = [
     date: '2026-12-12',
     title: 'Smoother run, steadier Jay',
     items: [
+      { tag: 'new', text: 'A loading screen (\'Setting up game environment\') now covers the first visit until the model and every world are ready, so the first Play starts instantly.' },
+      { tag: 'fixed', text: 'In the lobby Jay\'s legs no longer sway and he stands on the platform with a soft contact shadow instead of floating; the glow that washed over his legs is now flat on the floor.' },
       { tag: 'fixed', text: 'While running, the runner\'s legs no longer sink into the ground: the track surface now sits exactly where the runner\'s feet are.' },
       { tag: 'better', text: 'In the lobby Jay only has a small, calm idle animation: no more hand waves or jumps.' },
       { tag: 'better', text: 'Wild Vines is removed. The jungle runs straight on to the Aurora Realm, and the game does less work every frame.' },

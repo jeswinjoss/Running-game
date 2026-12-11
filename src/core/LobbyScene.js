@@ -8,7 +8,7 @@ import {
 } from './gfx.js';
 
 const AVATAR_SCALE = 1.18;           // on top of the model's own scale: about 2.9 m on the dais
-const DAIS_TOP = 0.5;
+const DAIS_TOP = 0.52;                // the top face of the upper dais disc (0.44 + 0.16 / 2): the runner's soles stand exactly on it
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const TAU = Math.PI * 2;
@@ -252,7 +252,7 @@ export class LobbyScene {
     this.runeTex = own(this._makeFestiveRing());
     this.runeMat = own(new THREE.MeshBasicMaterial({ map: this.runeTex, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     this.runes = new THREE.Mesh(own(new THREE.PlaneGeometry(4.5, 4.5)), this.runeMat);
-    this.runes.rotation.x = -Math.PI / 2; this.runes.position.y = DAIS_TOP + 0.015;
+    this.runes.rotation.x = -Math.PI / 2; this.runes.position.y = DAIS_TOP + 0.012;
     this.scene.add(this.runes);
 
     this.columnMat = own(new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.035, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
@@ -260,9 +260,22 @@ export class LobbyScene {
     column.position.y = 3.6;
     this.scene.add(column);
 
-    this.floorGlow = new THREE.Sprite(own(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xff9a6a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })));
-    this.floorGlow.scale.set(7, 7, 1); this.floorGlow.position.set(0, 0.6, 0);
+    // the warm glow lies flat on the platform (it used to be a camera-facing sprite at knee height, which washed over the runner's legs)
+    this.floorGlow = new THREE.Mesh(own(new THREE.PlaneGeometry(7, 7)), own(new THREE.MeshBasicMaterial({ map: this.glowTex, color: 0xff9a6a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })));
+    this.floorGlow.rotation.x = -Math.PI / 2; this.floorGlow.position.set(0, 0.2, 0);   // under the dais top: only the part beyond the platform edge shows
     this.scene.add(this.floorGlow);
+
+    // soft contact shadow under the runner's feet: grounds him on the platform even where the real shadow does not fall
+    const blobCv = document.createElement('canvas'); blobCv.width = blobCv.height = 64;
+    const bg = blobCv.getContext('2d');
+    const grad = bg.createRadialGradient(32, 32, 2, 32, 32, 31);
+    grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.5, 'rgba(255,255,255,0.5)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+    bg.fillStyle = grad; bg.fillRect(0, 0, 64, 64);
+    const blobTex = own(new THREE.CanvasTexture(blobCv));
+    this.contactShadow = new THREE.Mesh(own(new THREE.PlaneGeometry(1.7, 1.7)), own(new THREE.MeshBasicMaterial({ map: blobTex, color: 0x1a2030, transparent: true, opacity: 0.5, depthWrite: false, fog: false })));
+    this.contactShadow.rotation.x = -Math.PI / 2; this.contactShadow.position.set(0, DAIS_TOP + 0.006, 0);
+    this.contactShadow.renderOrder = 1;
+    this.scene.add(this.contactShadow);
 
     // ---- helper: a decorated pine (stacked cones + snow caps), returns a group ----
     const coneGeo = own(new THREE.ConeGeometry(1, 1, 9));
@@ -691,6 +704,7 @@ export class LobbyScene {
       yaw = faceYaw;
     }
     this.avatarRoot.rotation.y = yaw;
+    this.contactShadow.visible = !this.introActive;   // he runs off the platform: the shadow stays behind
     this._ctx.speed = this.introActive ? 1.35 : 1;
     this.avatar.update(dt, this._ctx);
 
