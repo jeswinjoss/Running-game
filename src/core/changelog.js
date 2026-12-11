@@ -8,6 +8,15 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.10.0',
+    date: '2026-12-11',
+    title: 'A real runner',
+    items: [
+      { tag: 'new', text: 'Meet the Wanderer: a fully rigged 3D runner with real skeletal animation (run, jump, wave), now the default runner. He runs, jumps, slides, crashes and swings on the vines, and waves and cheers in the lobby.' },
+      { tag: 'better', text: 'The model is loaded in the background (about 4 MB) and cached; until it arrives the built-in runner is shown, so the game never waits for it. The other four runners are unchanged.' },
+    ],
+  },
+  {
     version: '4.9.0',
     date: '2026-12-11',
     title: 'Levels & a steadier screen',

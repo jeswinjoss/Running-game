@@ -3,6 +3,7 @@ import { Input } from './Input.js';
 import { CameraRig } from './CameraRig.js';
 import { LobbyScene } from './LobbyScene.js';
 import { Sfx } from './Sfx.js';
+import { GlbCharacter } from '../entities/GlbCharacter.js';
 import { renderCharacterThumbs } from './Thumbnails.js';
 import { setMaxAnisotropy } from './gfx.js';
 import { DEVICE } from './device.js';
@@ -147,8 +148,27 @@ export class Game {
 
   setCharacter(character, { celebrate = false } = {}) {
     this.characterName = character.name;
+    this._character = character;
     this.player.setSkin(character.colors);
     this.lobby.setSkin(character.colors, celebrate);
+    if (character.colors.model && !GlbCharacter.ready) this.loadModels();   // shows the built-in runner until the model arrives
+  }
+
+  /** Load the real 3D runner model (once). Resolves when it is ready (or when it could not be loaded). */
+  loadModels() {
+    if (!this._models) {
+      this._models = GlbCharacter.load().then((ok) => {
+        // the picked runner may be the model one: swap it in now that it exists (the lobby view, the run view, and warm its shaders)
+        if (ok && this._character?.colors.model) {
+          this.player.setSkin(this._character.colors);
+          this.lobby.setSkin(this._character.colors, false);
+          // new shaders (skinned mesh): prepare them too, but only if the first warm-up is already finished and nobody is running
+          if (this.isWarm && this.state === 'ready') { this._warm = null; this.isWarm = false; this.warmUp(); }
+        }
+        return ok;
+      });
+    }
+    return this._models;
   }
 
   setQuality(mode) {

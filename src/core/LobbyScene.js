@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Character } from '../entities/Character.js';
+import { GlbCharacter } from '../entities/GlbCharacter.js';
 import { DEVICE } from './device.js';
 import { ParticleSystem } from '../entities/Particles.js';
 import {
@@ -557,7 +558,9 @@ export class LobbyScene {
   _buildAvatar() {
     this.avatarRoot = new THREE.Group();
     this.avatarRoot.position.set(0, DAIS_TOP, 0);
-    this.avatar = new Character();
+    this.avatarProc = new Character();            // the built-in runner
+    this.avatarGlb = null;                        // the real 3D model, once it has loaded (see setSkin)
+    this.avatar = this.avatarProc;                // the one on show
     this.avatar.root.scale.setScalar(AVATAR_SCALE);
     this.avatarRoot.add(this.avatar.root);
     this.scene.add(this.avatarRoot);
@@ -618,7 +621,7 @@ export class LobbyScene {
   setLite(on) {
     if (on === this._lite) return;
     this._lite = on;
-    this.avatar.setOutlines(!on);
+    this.avatarProc.setOutlines(!on);
     this.keyLight.castShadow = !on;
     this.rays.group.visible = !on;
     this.motes.points.visible = !on;
@@ -626,7 +629,20 @@ export class LobbyScene {
 
   /** Called when the selected runner changes. */
   setSkin(colors, celebrate = true) {
-    this.avatar.setSkin(colors);
+    if (colors.model && GlbCharacter.ready) {
+      if (!this.avatarGlb) {
+        this.avatarGlb = new GlbCharacter();
+        this.avatarGlb.root.scale.setScalar(AVATAR_SCALE);
+        this.avatarRoot.add(this.avatarGlb.root);
+      }
+      this.avatar = this.avatarGlb;
+    } else {
+      this.avatarProc.setSkin(colors);          // also the fallback while the model is still loading
+      this.avatar = this.avatarProc;
+    }
+    this.avatarProc.root.visible = this.avatar === this.avatarProc;
+    if (this.avatarGlb) this.avatarGlb.root.visible = this.avatar === this.avatarGlb;
+    this.avatar.setMode('idle');
     if (celebrate && this.active) {
       this.emoteMode = 'cheer';
       this.emoteT = 1.0;
@@ -796,7 +812,8 @@ export class LobbyScene {
     window.removeEventListener('pointerdown', this._onDown);
     window.removeEventListener('pointerup', this._onUp);
     window.removeEventListener('pointercancel', this._onUp);
-    this.avatar.dispose();
+    this.avatarProc.dispose();
+    this.avatarGlb?.dispose();
     this.particles.dispose();
     this.sky.dispose();
     this.rays.dispose();

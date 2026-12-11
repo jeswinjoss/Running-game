@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Character } from '../entities/Character.js';
+import { GlbCharacter } from '../entities/GlbCharacter.js';
 
 /**
  * Renders a portrait of every character, once, using the game's own renderer (no extra WebGL context).
@@ -22,13 +23,23 @@ export function renderCharacterThumbs(renderer, characters, w = 240, h = 300) {
   avatar.root.rotation.y = Math.PI - 0.3;      // face the camera, slightly turned
   scene.add(avatar.root);
 
+  let glb = null;
   const out = [];
   const ctxArgs = { speed: 1, lateral: 0, vy: 0 };
   for (const c of characters) {
-    avatar.setSkin(c.colors);
-    avatar.setMode('idle');
-    avatar.update(1, ctxArgs);   // dt = 1 s: the damped pose snaps fully to its target
-    avatar.update(1, ctxArgs);
+    let shown = avatar;
+    if (c.colors.model && GlbCharacter.ready) {
+      if (!glb) { glb = new GlbCharacter(); glb.root.rotation.y = Math.PI - 0.3; scene.add(glb.root); }
+      shown = glb;
+      glb.setMode('idle'); glb.snap(); glb.update(0.5, ctxArgs);
+    } else {
+      avatar.setSkin(c.colors);
+      avatar.setMode('idle');
+      avatar.update(1, ctxArgs);   // dt = 1 s: the damped pose snaps fully to its target
+      avatar.update(1, ctxArgs);
+    }
+    avatar.root.visible = shown === avatar;
+    if (glb) glb.root.visible = shown === glb;
 
     // radial backdrop tinted with the character's accent colour
     const bg = document.createElement('canvas');
@@ -52,5 +63,6 @@ export function renderCharacterThumbs(renderer, characters, w = 240, h = 300) {
     tex.dispose();
   }
   avatar.dispose();
+  glb?.dispose();
   return out;
 }

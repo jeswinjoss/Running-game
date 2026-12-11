@@ -4,6 +4,15 @@
  */
 export const CHARACTERS = [
   {
+    id: 'wanderer',
+    name: 'Wanderer',
+    tag: 'Real 3D runner',
+    build: { h: 1, w: 1, head: 1 },
+    // model: use the skinned 3D model (public/models/man.glb). The colours are only used for the portrait backdrop,
+    // and to dress the built-in runner while the model is still loading.
+    colors: { model: 'man', gear: 'explorer', build: { h: 1.04, w: 1.0, head: 1.0 }, shirt: 0x5a6b4a, pants: 0x3a4468, hat: 0x6b4a2b, pack: 0x4a6b3a, skin: 0xd9a37a, accent: 0x6ee0ff, hair: 0x2a1c12 },
+  },
+  {
     id: 'explorer',
     name: 'Explorer',
     tag: 'Fedora, vest & whip',

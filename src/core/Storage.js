@@ -1,5 +1,5 @@
 const DEFAULTS = {
-  character: 'explorer',
+  character: 'wanderer',
   wallet: 0,            // lifetime treasure (coins + goal rewards)
   runs: 0,
   totalDistance: 0,
