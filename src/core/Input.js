@@ -1,7 +1,7 @@
 /**
  * Unified keyboard + swipe input.
  * Emits semantic actions: left | right | up | down | tap | start | pause.
- * `tap` is a short touch / click that did not become a swipe (the vines use it to let go).
+ * `tap` is a short touch / click that did not become a swipe.
  * Touch input is only bound to the game canvas, so UI buttons keep working normally.
  */
 export class Input {
@@ -44,7 +44,7 @@ export class Input {
     return this;
   }
 
-  /** True while a finger is down or a jump key is held. The vines use it: hold to grab and swing, let go to fly. */
+  /** True while a finger is down or a jump key is held. */
   get holding() { return this.touchHeld || this.keysHeld.size > 0; }
 
   emit(action) {

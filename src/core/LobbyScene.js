@@ -42,9 +42,6 @@ export class LobbyScene {
     this.intro = 0;                     // 0..1 push-in while the run starts
     this.introActive = false;
     this._introDone = null;
-    this.emoteT = 0;
-    this.emoteMode = null;
-    this.nextWave = 3.5;
     this.ringPulse = 0;
     this.layout = { camX: -1.3, camY: 2.2, camZ: 9.2, lookY: 1.85, fov: 32, shift: 1 };
     this.isMobile = DEVICE.mobile;
@@ -590,28 +587,11 @@ export class LobbyScene {
       this.dragging = false;
       this.idleSince = this.time;
       this.spin = wrapAngle(this.spin);
-      // a quick tap (not a drag) makes the avatar react
-      if (this._dragMoved < 8 && performance.now() - this._dragStart < 350) this.emote();
     };
     window.addEventListener('pointermove', this._onMove, { passive: true });
     window.addEventListener('pointerdown', this._onDown, { passive: true });
     window.addEventListener('pointerup', this._onUp, { passive: true });
     window.addEventListener('pointercancel', this._onUp, { passive: true });
-  }
-
-  /** Make the avatar wave or cheer. */
-  emote(kind) {
-    if (this.introActive || this.emoteT > 0) return;
-    this.emoteMode = kind || (Math.random() < 0.5 ? 'wave' : 'cheer');
-    this.emoteT = this.emoteMode === 'wave' ? 1.9 : 1.1;
-    if (this.emoteMode === 'cheer') this._celebrate();
-  }
-
-  _celebrate() {
-    const accent = this.avatar.m.accent.color;
-    this.particles.burst(0, 1.2, 0, accent, 28, 4.5, 1.1, -2.5, 0.8);
-    this.particles.burst(0, 0.7, 0, 0x7ff5d8, 18, 3.2, 0.9, -1, 0.3);
-    this.ringPulse = 1;
   }
 
   /** Cheaper lobby for slow devices (Battery saver, or Auto graphics had to cut the resolution). */
@@ -629,9 +609,6 @@ export class LobbyScene {
     this.introActive = false;
     this._introDone = null;
     this.intro = 0;
-    this.emoteT = 0;
-    this.emoteMode = null;
-    this.nextWave = this.time + 2.2;
     this.avatarRoot.position.set(0, DAIS_TOP, 0);
     this.avatar.setMode('idle');
     this.particles.clear();
@@ -645,7 +622,6 @@ export class LobbyScene {
     this.introActive = true;
     this.introT = 0;
     this._introDone = onDone;
-    this.emoteT = 0;
     this.dragging = false;
     this.spin = wrapAngle(this.spin);
     this.avatar.setMode('run');
@@ -691,17 +667,8 @@ export class LobbyScene {
       }
     }
 
-    // scripted emotes: a wave every few seconds so the avatar never feels frozen
-    if (!this.introActive) {
-      if (this.emoteT > 0) {
-        this.emoteT -= dt;
-        this.avatar.setMode(this.emoteMode);
-        if (this.emoteT <= 0) { this.emoteMode = null; this.avatar.setMode('idle'); this.nextWave = t + 5 + Math.random() * 4; }
-      } else {
-        this.avatar.setMode('idle');
-        if (t > this.nextWave && !this.dragging) this.emote('wave');
-      }
-    }
+    // the avatar only breathes (the idle clip): no waving, no jumping, no raised hands
+    if (!this.introActive) this.avatar.setMode('idle');
 
     // intro run-out
     let yaw;

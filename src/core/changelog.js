@@ -8,6 +8,16 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.12.0',
+    date: '2026-12-12',
+    title: 'Smoother run, steadier Jay',
+    items: [
+      { tag: 'fixed', text: 'While running, the runner\'s legs no longer sink into the ground: the track surface now sits exactly where the runner\'s feet are.' },
+      { tag: 'better', text: 'In the lobby Jay only has a small, calm idle animation: no more hand waves or jumps.' },
+      { tag: 'better', text: 'Wild Vines is removed. The jungle runs straight on to the Aurora Realm, and the game does less work every frame.' },
+    ],
+  },
+  {
     version: '4.11.0',
     date: '2026-12-11',
     title: 'Meet Explorer Jay',

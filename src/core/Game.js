@@ -11,8 +11,7 @@ import { ParticleSystem } from '../entities/Particles.js';
 import { POWERUP_KINDS } from '../entities/Powerups.js';
 import { Environment } from '../world/Environment.js';
 import { Spawner } from '../world/Spawner.js';
-import { VineSystem } from '../entities/Vines.js';
-import { RUN, SCORE, POWERUP, COMBO, MILESTONE_STEP, WORLDS, PORTAL_TIME, VINES, LEVEL } from './constants.js';
+import { RUN, SCORE, POWERUP, COMBO, MILESTONE_STEP, WORLDS, PORTAL_TIME, LEVEL } from './constants.js';
 
 const DEATH_TIME = 0.9; // seconds of slow-motion tumble before the Game over screen
 
@@ -51,9 +50,6 @@ export class Game {
 
     this.env = new Environment(this.scene);
     this.spawner = new Spawner(this.scene, this.env.shared, this.env.glowTex);
-    this.vines = new VineSystem(this.scene, this.env.glowTex, this.spawner.coins);   // Wild Vines (5,000 - 9,000 points)
-    // the track tells the vines when a recycled segment becomes a gap in the path
-    this.env.chasmAt = (fc) => this.vines.segmentChasm(fc, this.distance, this.scoreF);
     this.player = new Player();
     this.scene.add(this.player.group);
     this.cameraRig = new CameraRig(this.camera);
@@ -64,11 +60,9 @@ export class Game {
 
     this.input = new Input(canvas);
     this.input
-      // on the vines left / right / up / tap steer the swing (let go, change lane); everywhere else they are the normal controls
       .on('left', () => this._control(-1))
       .on('right', () => this._control(1))
       .on('up', () => this._control(0))
-      .on('tap', () => { if (this.state === 'running' && this.vines.busy) this.vines.input(this, 0); })
       .on('down', () => this.state === 'running' && this.player.slide())
       .on('pause', () => this.togglePause());
 
@@ -124,20 +118,11 @@ export class Game {
     // Ancient Kingdom hidden traps: they wake up (telegraph) as the runner approaches, then become dangerous
     this.spawner.obstacles.onReveal = (o) => this._trapReveal(o);
     this.spawner.obstacles.onArm = (o) => this._trapArm(o);
-    // Wild Vines
-    const v = this.vines.cb;
-    v.zone = () => this._evt('vine-zone');
-    v.grab = (vine, info) => this._vineGrab(vine, info);
-    v.release = (info) => this._vineRelease(info);
-    v.sweet = (on) => { if (on) this.sfx.sweet(); this._evt('vine-sweet', on); };
-    v.fall = (kind) => this._vineFall(kind);
-    v.route = () => this._vineRoute();
   }
 
-  /** One control press: on the vines it steers the swing, otherwise it is the normal lane change / jump. dir: -1 left, 1 right, 0 up. */
+  /** One control press: lane change / jump. dir: -1 left, 1 right, 0 up. */
   _control(dir) {
     if (this.state !== 'running') return;
-    if (this.vines.busy && this.vines.input(this, dir)) return;
     if (dir < 0) this.player.moveLeft();
     else if (dir > 0) this.player.moveRight();
     else this.player.jump();
@@ -244,7 +229,7 @@ export class Game {
     this.comboTimer = 0;
     this.mult = 1;
     this.fx = { shield: false, magnet: 0, double: 0, invuln: 0 };
-    this.stats = { coins: 0, distance: 0, near: 0, maxCombo: 1, powerups: 0, shieldSaves: 0, score: 0, world: 0, vines: 0, perfect: 0, bestStreak: 0, level: 1 };
+    this.stats = { coins: 0, distance: 0, near: 0, maxCombo: 1, powerups: 0, shieldSaves: 0, score: 0, world: 0, level: 1 };
     this.nextMilestone = MILESTONE_STEP;
     this.level = 1;             // levels: see LEVEL in constants.js
     this.levelProg = 0;         // 0..1 towards the next level (drives the HUD bar)
@@ -256,13 +241,10 @@ export class Game {
     this._frozenDrawn = false;
     this._dustT = 0;
     this._trailT = 0;
-    this._vineProg = -1;
     this._fxAcc = 0;
     this._shown = { score: -1, coins: -1, dist: -1, mult: -1, level: -1, prog: -1 };
     if (this.world) this._setWorld(0, true);
     this.world = 0;
-    this.vines.reset();
-    this.env.clearChasm();
     this.spawner.reset();
     this.player.reset();
     this.particles.clear();
@@ -389,92 +371,6 @@ export class Game {
     if (!silent) this._evt('world', { index: w, name: WORLDS[w].name });
   }
 
-  /** The runner took hold of a vine: points for the catch, a golden vine pays extra, and the combo chain grows. */
-  _vineGrab(vine, info) {
-    const p = this.player.position;
-    const dbl = this.fx.double > 0 ? 2 : 1;
-    let pts = 0;
-    if (info.fresh) {
-      this.stats.vines++;
-      this._bumpChain(info.gem ? 5 : info.gold ? 3 : 1);
-      pts = (VINES.grabScore + (info.gem ? VINES.gemScore : info.gold ? VINES.goldScore : 0)) * this.mult * dbl;
-      this.scoreF += pts;
-    }
-    const rich = info.gem || info.gold;
-    this.particles.burst(p.x, p.y + 1.8, 0, info.gem ? 0x6ff0ff : info.gold ? 0xffd24a : 0xb8e86a, info.gem ? 36 : info.gold ? 26 : 10, 3.2, 0.5, -1, 0.5);
-    if (info.gem) this.particles.burst(p.x, p.y + 2.4, 0, 0xffffff, 16, 5, 0.7, -2, 0.7);
-    this.cameraRig.kick(info.gem ? 6 : rich ? 4 : 2);
-    this.sfx.grab();
-    if (info.gem && info.fresh) { this.sfx.gem(); this._evt('vine', { kind: 'gem', points: Math.round(pts) }); }
-    else if (info.gold && info.fresh) this._evt('vine', { kind: 'gold', points: Math.round(pts) });
-  }
-
-  /** The runner let go: a PERFECT release (tap / swipe inside the glowing window) pays a bonus that grows with the streak. */
-  _vineRelease(info) {
-    const p = this.player.position;
-    this.sfx.release();
-    this.cameraRig.kick(info.perfect ? 4 : info.manual ? 2.5 : 1.5);
-    this.particles.burst(p.x, p.y + 1.8, 0, info.perfect ? 0xfff0a0 : 0xb8e86a, info.perfect ? 20 : 8, 3.4, 0.5, -2, 0.5);
-    if (!info.perfect) {
-      if (info.lost >= 2) this._evt('vine', { kind: 'lost', streak: info.lost });
-      return;
-    }
-    this.stats.perfect++;
-    this.stats.bestStreak = Math.max(this.stats.bestStreak, info.streak);
-    this._bumpChain(2);
-    const dbl = this.fx.double > 0 ? 2 : 1;
-    const pts = (VINES.perfectScore + Math.min(info.streak, 5) * VINES.streakScore) * this.mult * dbl;
-    this.scoreF += pts;
-    this.sfx.perfect(info.streak);
-    this._evt('vine', { kind: 'perfect', points: Math.round(pts), streak: info.streak });
-    if (VINES.streakMarks.includes(info.streak)) {
-      // a streak milestone: a fanfare, a burst of light and a bonus that grows with the streak
-      const bonus = VINES.streakBonus * info.streak * this.mult * dbl;
-      this.scoreF += bonus;
-      this.sfx.streak(info.streak);
-      this.cameraRig.kick(7);
-      this.particles.burst(p.x, p.y + 2, 0, 0xfff0a0, 34, 6.5, 0.9, -2, 0.6);
-      this.particles.burst(p.x, p.y + 2, 0, 0x7dffc0, 24, 4.5, 0.8, -1, 0.6);
-      this._evt('vine', { kind: 'streak', streak: info.streak, points: Math.round(bonus) });
-    }
-  }
-
-  /** Per frame while on the vines: a sparkle trail behind the flying runner (gold on a streak) and the crossing progress for the HUD. */
-  _vineFx(dt) {
-    const c = this.vines.course;
-    if (!c.active) { if (this._vineProg >= 0) { this._vineProg = -1; this._evt('vine-progress', -1); } return; }
-    if (this.vines.flying) {
-      this._trailT -= dt;
-      if (this._trailT <= 0) {
-        this._trailT = 0.03;
-        const p = this.player.position, s = this.vines.streak;
-        this.particles.burst(p.x, p.y + 1.2, 0.6, s >= 3 ? 0xffd24a : 0xb8e86a, s >= 5 ? 3 : 2, 1.4, 0.5, -1, 0.15);
-      }
-    }
-    const span = VINES.endScore - VINES.startScore;
-    const prog = Math.max(0, Math.min(1, (this.scoreF - VINES.startScore) / span));
-    if (Math.abs(prog - this._vineProg) >= 0.01) { this._vineProg = prog; this._evt('vine-progress', prog); }
-  }
-
-  /** Safety net: the scripted flights cannot miss, but if the runner ever ends up below the chasm edge a vine catches them (shield or not). */
-  _vineFall(kind) {
-    if (this.state !== 'running') return;
-    if (this.vines.rescue(this)) { this.sfx.grab(); return; }
-    this._die();
-  }
-
-  /** Landed on the exit platform: the route is back. Anything short of 9,000 is topped up. */
-  _vineRoute() {
-    const bonus = Math.max(0, VINES.endScore - this.scoreF);
-    this.scoreF += bonus;
-    this.cameraRig.kick(5);
-    this.sfx.milestone();
-    const perfectBonus = this.stats.perfect * VINES.routePerfect * this.mult * (this.fx.double > 0 ? 2 : 1);
-    this.scoreF += perfectBonus;
-    this.particles.burst(this.player.position.x, 1.2, 0, 0xffe27a, 30, 6, 0.9, -2, 0.6);
-    this._evt('route', { bonus: Math.round(bonus + perfectBonus), vines: this.stats.vines, perfect: this.stats.perfect, best: this.stats.bestStreak });
-  }
-
   /**
    * Levels. Every LEVEL.step metres: a level-up (bonus, fanfare, a guaranteed power-up ahead). Some levels open with a
    * special stretch: Coin Rush (3, 6, 9 ...) or Gauntlet (4, 8, 12 ...). The spawner reads `special` to shape its patterns.
@@ -489,8 +385,8 @@ export class Game {
     const lvl = 1 + Math.floor(this.distance / LEVEL.step);
     const into = this.distance - (lvl - 1) * LEVEL.step;
     this.levelProg = into / LEVEL.step;
-    // never run a special stretch on the vines, or while a portal is opening
-    const special = this.vines.busy || this.vines.blocksPatterns(this.distance + 112) || this.portal > 0 ? null : this._specialFor(lvl, into);
+    // never run a special stretch while a portal is opening
+    const special = this.portal > 0 ? null : this._specialFor(lvl, into);
     this.special = special;
 
     if (lvl > this.level) {
@@ -536,7 +432,6 @@ export class Game {
   }
 
   _die() {
-    this.vines.onDeath(this);
     if (this.portal > 0) { this.portal = 0; this._setWorld(this.portalTo); this._evt('portal-end'); }
     this.state = 'dying';
     this.deathTimer = 0;
@@ -591,7 +486,7 @@ export class Game {
     pf.frames = 0; pf.time = 0;
     if (this.fpsEl && !this.fpsEl.hidden) this.fpsEl.textContent = `${Math.round(fps)} fps`;
     if (this.quality !== 'auto' || document.hidden) return;
-    // the first seconds of a run (shaders, portal flash, vines) are not representative: ignore them
+    // the first seconds of a run (shaders, portal flash) are not representative: ignore them
     if (this.state !== 'running' || (pf.settle -= 1) > 0) { pf.low = pf.high = 0; return; }
     const now = performance.now();
     // Changing the resolution is visible (the picture softens / sharpens), so it needs a sustained slow period
@@ -676,11 +571,7 @@ export class Game {
     const dying = this.state === 'dying';
     let travel = 0;
     if (running) {
-      // Wild Vines may take over the scrolling (swinging / flying) or end the run (fell, thorn pod)
-      const vr = this.vines.update(dt, this);
-      this.env.setVinesActive(this.vines.course.active);
-      if (this.state !== 'running') travel = 0;
-      else travel = vr ? vr.travel : this.speed * dt;
+      travel = this.speed * dt;
     } else if (dying) { const k = Math.max(0, 1 - this.deathTimer / DEATH_TIME); travel = this.speed * dt * k * k; } // world coasts to a halt
 
     this.env.update(travel, dt, this.distance, this.camera);
@@ -702,9 +593,8 @@ export class Game {
       }
 
       const { hit, near } = this.spawner.update(dt, travel, this.player, {
-        speedRatio, speed: this.speed, distance: this.distance, magnet: fx.magnet > 0, ignoreHits: fx.invuln > 0 || this.vines.busy || this.portal > 0,
+        speedRatio, speed: this.speed, distance: this.distance, magnet: fx.magnet > 0, ignoreHits: fx.invuln > 0 || this.portal > 0,
         special: this.special, level: this.level,
-        blockSpawn: this.vines.blocksPatterns(this.distance + 112),
       });
       if (near) this._onNear(near);
 
@@ -719,13 +609,11 @@ export class Game {
       }
 
       if (this.state === 'running') {
-        this.scoreF += travel * SCORE.perMetre * (fx.double > 0 ? 2 : 1) * this.vines.scoreMul(this.distance);
+        this.scoreF += travel * SCORE.perMetre * (fx.double > 0 ? 2 : 1);
         this.distance += travel;
-        this.vines.sync(this.distance, dt, this.player);
-        this._vineFx(dt);
         this._updateLevel();
-        this.speed = Math.min(RUN.maxSpeed, RUN.baseSpeed + this.distance * RUN.speedPerDistance, this.vines.speedCap(this.distance));
-        if (this.portal === 0 && !this.vines.blocksPortal()) { const tw = this._targetWorld(); if (tw > this.world) this._beginPortal(tw); }
+        this.speed = Math.min(RUN.maxSpeed, RUN.baseSpeed + this.distance * RUN.speedPerDistance);
+        if (this.portal === 0) { const tw = this._targetWorld(); if (tw > this.world) this._beginPortal(tw); }
         while (this.distance >= this.nextMilestone) {
           this.scoreF += SCORE.milestone;
           this._evt('milestone', this.nextMilestone);
@@ -771,7 +659,6 @@ export class Game {
     this.input.dispose();
     this.player.dispose();
     this.spawner.dispose();
-    this.vines.dispose();
     this.particles.dispose();
     this.lobby.dispose();
     this.env.dispose();
