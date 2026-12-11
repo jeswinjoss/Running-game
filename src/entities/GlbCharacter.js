@@ -18,14 +18,12 @@ const MODES = {
   cheer: { clip: 'jump', speed: 1.35, once: true },
   slide: { clip: 'run', speed: 0.35 },
   dead:  { clip: 'idle', speed: 0, hold: 0 },
-  swing: { clip: 'jump', speed: 0, hold: 0.42 },
-  reach: { clip: 'jump', speed: 0, hold: 0.3 },
 };
 
 // body tilt per mode: x = pitch (negative leans forward, positive back), y = lift (metres)
 const TILT = {
   idle: [0, 0], wave: [0, 0], cheer: [0, 0], jump: [-0.12, 0],
-  run: [-0.14, 0], slide: [1.12, 0.12], dead: [-1.35, 0.1], swing: [0, 0], reach: [-0.4, 0],
+  run: [-0.14, 0.05], slide: [1.12, 0.12], dead: [-1.35, 0.1],
 };
 
 const assets = { scene: null, lo: null, clips: null, promise: null, ready: false };
@@ -181,9 +179,8 @@ export class GlbCharacter {
     }
     this.mixer.update(dt);
 
-    // body tilt: lean into the run, lie back for the slide, fall forward when crashed, swing with the vine
+    // body tilt: lean into the run (lifted a touch so the toes never dip below the floor), lie back for the slide, fall forward when crashed
     let [pitch, lift] = TILT[this.mode];
-    if (this.mode === 'swing') pitch = (ctx.swing ?? 0) * 0.7;
     if (this.mode === 'run') pitch -= Math.min(0.1, ((ctx.speed ?? 1) - 1) * 0.07);
     const roll = clamp(-(ctx.lateral ?? 0) * 0.035, -0.4, 0.4);
     const tk = 1 - Math.exp(-(this.mode === 'dead' ? 9 : 14) * dt);
