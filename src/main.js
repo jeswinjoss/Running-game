@@ -52,11 +52,15 @@ try {
 } catch (err) {
   // no WebGL (very old device, blocked GPU, hardware acceleration off): explain instead of showing a black page
   console.error(err);
+  // only blame WebGL when it really is unavailable; any other startup bug gets its own message (and the real error text)
+  let hasGL = false;
+  try { const c = document.createElement('canvas'); hasGL = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { /* none */ }
   const box = el('div', 'fatal');
   box.setAttribute('role', 'alert');
   const link = el('a', '', 'Read how the game works');
   link.href = '/about';
-  box.append(el('h1', '', 'Temple Runner needs WebGL'), el('p', '', 'Your browser could not start 3D graphics. Turn on hardware acceleration or try a recent version of Chrome, Edge, Firefox or Safari.'), link);
+  if (hasGL) box.append(el('h1', '', 'Temple Runner hit a problem'), el('p', '', 'The game failed to start: ' + (err && err.message ? err.message : String(err)) + '. Try reloading the page.'), link);
+  else box.append(el('h1', '', 'Temple Runner needs WebGL'), el('p', '', 'Your browser could not start 3D graphics. Turn on hardware acceleration or try a recent version of Chrome, Edge, Firefox or Safari.'), link);
   document.body.append(box);
   throw err;
 }
