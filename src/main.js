@@ -293,13 +293,36 @@ function showBanner(world, small, name, hint) {
   bannerEl.dataset.world = world;
   bannerEl.classList.remove('show'); void bannerEl.offsetWidth; bannerEl.classList.add('show');
 }
+const levelNumEl = $('levelNum'), levelFillEl = $('levelFill'), levelTagEl = $('levelTag'), levelUpEl = $('levelUp');
 const scoreEl = $('score'), coinsEl = $('coins'), distanceEl = $('distance'), comboEl = $('combo'), fxRow = $('fxRow'), toastEl = $('toast'), speedFx = $('speedFx');
 let comboShown = 1;
+let specialShown = null;
+let levelTimer = 0;
+/** Level-up banner. Waits for the world banner if one is on screen so the two never overlap. */
+function showLevelUp(d) {
+  clearTimeout(levelTimer);
+  const go = () => {
+    $('levelUpSmall').textContent = d.special === 'rush' ? 'Bonus stretch' : d.special === 'gauntlet' ? 'Danger ahead' : 'Level up';
+    $('levelUpNum').textContent = d.special === 'rush' ? 'COIN RUSH!' : d.special === 'gauntlet' ? 'GAUNTLET!' : `LEVEL ${d.level}`;
+    $('levelUpSub').textContent = `Level ${d.level} \u00b7 ${d.title} \u00b7 +${d.bonus}${d.special === 'rush' ? ' \u00b7 grab every coin!' : d.special === 'gauntlet' ? ' \u00b7 stay sharp!' : ''}`;
+    levelUpEl.className = `level-up ${d.special || ''}`;
+    void levelUpEl.offsetWidth;
+    levelUpEl.classList.add('show');
+  };
+  if (bannerEl.classList.contains('show')) levelTimer = setTimeout(go, 2600); else go();
+}
 
 game.onScoreChange = (g) => {
   scoreEl.textContent = fmt(g.score);
   coinsEl.textContent = g.coins;
   distanceEl.textContent = `${g.stats.distance}m`;
+  levelNumEl.textContent = `LV ${g.level}`;
+  levelFillEl.style.width = `${Math.round(g.levelProg * 100)}%`;
+  if (g.special !== specialShown) {
+    specialShown = g.special;
+    levelTagEl.textContent = g.special === 'rush' ? 'Coin Rush' : g.special === 'gauntlet' ? 'Gauntlet' : '';
+    levelTagEl.className = g.special ? `on ${g.special}` : '';
+  }
   if (g.mult !== comboShown) {
     comboShown = g.mult;
     comboEl.classList.toggle('hidden', g.mult <= 1);
@@ -369,6 +392,7 @@ game.onEvent = (type, data) => {
     showBanner('vine', 'Canopy crossed', 'Back on the route', data.bonus ? `Route bonus +${data.bonus}${sum ? ' \u00b7 ' + sum : ''}` : (sum || 'Keep running!'));
     resetVineUi();
   }
+  else if (type === 'level') showLevelUp(data);
   else if (type === 'portal-start') flashEl.classList.add('on');
   else if (type === 'portal-end') flashEl.classList.remove('on');
   else if (type === 'world') {
@@ -397,6 +421,7 @@ function resetVineUi() {
 
 function resetWorldUi() {
   resetVineUi();
+  clearTimeout(levelTimer); levelUpEl.className = 'level-up'; specialShown = null; levelTagEl.className = '';
   flashEl.classList.remove('on');
   bannerEl.classList.remove('show');
   music.setWorld(0);
@@ -493,6 +518,7 @@ function finishRun(g) {
   $('finalDistance').textContent = `${s.distance}m`;
   $('finalCoins').textContent = s.coins;
   $('finalNear').textContent = s.near;
+  $('finalLevel').textContent = s.level || 1;
   const fw = $('finalWorld');
   fw.classList.toggle('hidden', !(s.world || s.vines));
   fw.textContent = s.world === 2 ? 'Reached the Ancient Kingdom' : s.world ? 'Reached the Aurora Realm' : s.vines ? `Swung across ${s.vines} ${s.vines === 1 ? 'vine' : 'vines'}` : '';
