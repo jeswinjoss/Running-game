@@ -73,7 +73,7 @@ export class GlbCharacter {
           m.metalness = 0; m.metalnessMap = null;
           m.roughness = 0.85; m.roughnessMap = null;
           // a faint self-glow keeps the runner readable at night and in the dark worlds
-          if (m.map) { m.emissive.set(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0.16; }
+          if (m.map) { m.map.anisotropy = 4; m.emissive.set(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0.16; }
           m.side = THREE.FrontSide;          // closed mesh: no need to shade the inside
           m.needsUpdate = true;
         });
