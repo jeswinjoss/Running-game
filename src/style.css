@@ -240,28 +240,34 @@ button { font-family: inherit; }
 .drawer.open { transform: none; }
 .drawer-head { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; border-bottom: 1px solid var(--stone-line); }
 .drawer-head h2 { flex: 1; font-size: 1.3rem; color: var(--sandstone); }
-.icon-btn { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--stone-line); background: transparent; color: var(--sandstone); cursor: pointer; display: grid; place-items: center; }
-.icon-btn svg, .menu-row svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--stone-line); background: transparent; color: var(--sandstone); cursor: pointer; display: grid; place-items: center; }
+.icon-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .icon-btn:hover { background: rgba(212,162,60,.18); }
 .drawer-body { flex: 1; overflow-y: auto; padding: 14px 16px calc(env(safe-area-inset-bottom, 0px) + 20px); }
 .dview { display: none; animation: slidein .28s ease-out; }
 .dview.active { display: block; }
 @keyframes slidein { from { opacity: 0; transform: translateX(16px); } }
 
+#view-menu.active { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .menu-row {
-  width: 100%; display: flex; align-items: center; gap: 14px; padding: 15px 14px; margin-bottom: 8px; cursor: pointer; text-align: left;
-  color: var(--sandstone); background: var(--jade-glass); border: 1px solid var(--stone-line); font-size: 1rem; font-weight: 700;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 10px 100%, 0 calc(100% - 10px)); transition: background .15s, transform .15s;
+  --hue: var(--gold); display: flex; align-items: center; gap: 14px; grid-column: 1 / -1; min-height: 68px; padding: 10px 14px; cursor: pointer; text-align: left; text-decoration: none;
+  color: var(--sandstone); background: linear-gradient(100deg, color-mix(in srgb, var(--hue) 16%, transparent), rgba(255,255,255,.03) 70%);
+  border: 1px solid color-mix(in srgb, var(--hue) 35%, transparent); border-radius: 18px; transition: transform .15s, border-color .15s;
 }
-a.menu-row { text-decoration: none; }
-.menu-row:hover { background: rgba(212,162,60,.16); transform: translateX(-3px); }
-.menu-row:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-.menu-row svg { width: 24px; height: 24px; color: var(--gold); }
-.menu-row span { flex: 1; }
-.menu-row i { width: 8px; height: 8px; border-right: 2px solid var(--stone-line); border-top: 2px solid var(--stone-line); transform: rotate(45deg); }
-.menu-row em { font-style: normal; font-size: .68rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(185,210,122,.2); color: var(--lichen); }
-.menu-row em.dot { background: #ff5a4a; color: #fff; animation: pulse 1.6s infinite; }
-.version { text-align: center; font-size: .72rem; opacity: .45; margin: 14px 0 0; }
+.menu-row.tile { grid-column: auto; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; position: relative; }
+.menu-row:hover { border-color: var(--hue); transform: translateY(-2px); }
+.menu-row:active { transform: scale(.97); }
+.m-leaderboard { --hue: #ffd45e; } .m-goals { --hue: #ff7a7a; } .m-news { --hue: #7fdcff; } .m-settings { --hue: #c4a5ff; } .m-about { --hue: #8ce8a8; }
+.ico { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 14px; color: #1b1024;
+  background: linear-gradient(160deg, #fff8, transparent 45%), var(--hue); box-shadow: 0 4px 0 color-mix(in srgb, var(--hue) 45%, #000); }
+.ico svg, .icon-btn svg, .setting span svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ico .f { fill: currentColor; stroke: none; opacity: .28; }
+.txt { flex: 1; display: flex; flex-direction: column; }
+.txt b { font-size: 1rem; } .txt small { font-size: .76rem; opacity: .68; }
+.menu-row em { font-style: normal; font-size: .72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.14); }
+.menu-row.tile em { position: absolute; top: 14px; right: 12px; }
+.menu-row em.dot { background: #ff5a4a; color: #fff; }
+.version { grid-column: 1 / -1; text-align: center; font-size: .72rem; opacity: .5; margin: 8px 0 0; }
 
 .panel-sub { margin: 2px 0 16px; color: var(--lichen); font-size: .9rem; }
 .char-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
@@ -325,6 +331,11 @@ details.release[open] summary { margin-bottom: 10px; }
 .seg { display: flex; gap: 6px; margin: 8px 0 6px; }
 .seg button { flex: 1; padding: 9px 6px; font-weight: 700; font-size: .8rem; color: var(--sandstone); background: transparent; border: 1px solid var(--stone-line); cursor: pointer; }
 .seg button.on { background: var(--gold); color: #2a1d08; border-color: var(--gold); }
+.setting span { display: flex; align-items: center; gap: 12px; }
+.setting span svg { color: var(--gold); width: 22px; height: 22px; }
+.setting:not(.col) { min-height: 58px; padding: 8px 14px; margin-bottom: 8px; border: 1px solid var(--stone-line); border-radius: 16px; background: rgba(255,255,255,.04); }
+.setting.col { border-bottom: 0; }
+.seg button { min-height: 44px; border-radius: 12px; }
 #resetBtn { margin-top: 22px; width: 100%; }
 
 /* ---------- narrow / portrait: avatar centred, title on top, sheet-style drawer ---------- */
@@ -341,6 +352,8 @@ details.release[open] summary { margin-bottom: 10px; }
   .drag-hint { display: none; }
   .news-toast { left: 50%; transform: translateX(-50%); bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 74px); }
   .drawer { top: auto; left: 0; right: 0; width: 100%; max-height: 82vh; border-left: none; border-top: 1px solid var(--gold); border-radius: 18px 18px 0 0; transform: translateY(105%); padding-top: 0; }
+  .drawer-head { touch-action: none; position: relative; padding-top: 22px; }
+  .drawer-head::before { content: ""; position: absolute; top: 8px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 9px; background: var(--stone-line); }
   .drawer.open { transform: none; }
   #hud { padding: 10px 12px; }
   .stat { min-width: 54px; padding: 5px 10px; }

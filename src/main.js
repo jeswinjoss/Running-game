@@ -147,6 +147,14 @@ menuBtn.addEventListener('click', () => { sfx.unlock(); sfx.click(); drawerOpen 
 $('drawerClose').addEventListener('click', closeDrawer);
 $('drawerBack').addEventListener('click', () => { sfx.click(); openView('menu'); });
 scrim.addEventListener('click', closeDrawer);
+// phones: drag the sheet's header down to close it
+let dragY = null;
+const head = drawer.querySelector('.drawer-head');
+head.addEventListener('pointerdown', (e) => { dragY = e.clientY; });
+window.addEventListener('pointerup', (e) => {
+  if (dragY !== null && e.clientY - dragY > 60 && matchMedia('(max-width: 720px), (max-aspect-ratio: 19/20)').matches) closeDrawer();
+  dragY = null;
+});
 // the in-drawer views are buttons; About is a real link to /about (clean URL, rewritten by vercel.json) (works with middle-click / long-press too)
 document.querySelectorAll('button.menu-row').forEach((b) => b.addEventListener('click', () => { sfx.click(); openView(b.dataset.view); }));
 $('aboutLink').addEventListener('click', () => { sfx.click(); profile.store.flush(); });
@@ -462,7 +470,7 @@ game.input
     if (game.state === 'ready' && !drawerOpen) play();
     else if (game.state === 'gameover') startRun();
   })
-  .on('pause', () => { if (drawerOpen) closeDrawer(); });
+  .on('pause', () => { if (!drawerOpen) return; if (currentView === 'menu') closeDrawer(); else openView('menu'); });
 
 game.onStateChange = (evt, g) => {
   if (evt === 'pause') { screens.pause.classList.remove('hidden'); music.setDuck(true); }
