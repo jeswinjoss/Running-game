@@ -154,6 +154,7 @@ export class Game {
     this.resScale = mode === 'auto' && this.lowEnd ? 0.85 : 1;   // weak devices start a notch lower instead of stuttering first
     this.env.setShadows(mode !== 'low');
     this.env.setEffects(mode !== 'low');
+    if (this.spawner) this.spawner.obstacles.fxOn = mode !== 'low';
     this._applyPixelRatio();
   }
 
@@ -326,6 +327,8 @@ export class Game {
     const g = o.group.position;
     const col = o.type === 'fire' ? 0xff7a2a : o.type === 'flood' ? 0x7ad4f2 : 0xd9ccaa;
     this.sfx.rumble();
+    if (o.type === 'fire') this.sfx._noise({ t: 0.5, vol: 0.14, freq: 4200 });
+    if (o.type === 'flood') this.sfx._noise({ t: 1.1, vol: 0.28, freq: 700 });
     this.cameraRig.shake(0.14);
     this.particles.burst(g.x, 0.2, g.z, col, 14, 2.6, 0.7, -1, 0.35);
     this.sfx.vibrate?.(30);
