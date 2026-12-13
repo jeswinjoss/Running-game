@@ -147,6 +147,7 @@ export class Game {
 
   setQuality(mode) {
     this.quality = mode;
+    this._tier = 0;   // performance ladder: 0 normal, 1 = the device could not hold 30+ fps even at the lowest resolution: decorative effects off
     const dpr = window.devicePixelRatio || 1;
     this.maxPR = mode === 'low' ? 1 : mode === 'high' ? Math.min(dpr, 2) : Math.min(dpr, this.lowEnd ? 1.25 : this.isMobile ? 1.5 : 2);
     this.resScale = mode === 'auto' && this.lowEnd ? 0.85 : 1;   // weak devices start a notch lower instead of stuttering first
@@ -498,6 +499,10 @@ export class Game {
       this.resScale = Math.max(0.65, this.resScale * 0.85);
       pf.lastAdapt = now; pf.low = 0; pf.downs = (pf.downs || 0) + 1;
       this._applyPixelRatio();
+    } else if (pf.low >= 3 && this.resScale <= 0.66 && !this._tier && now - pf.lastAdapt > 4000) {
+      // last resort: already at the lowest resolution and still slow, so drop the decorative effects (fireflies, light rays)
+      this._tier = 1; this.env.setEffects(false);
+      pf.lastAdapt = now; pf.low = 0;
     } else if (pf.high >= (pf.downs ? 20 : 12) && this.resScale < 1 && now - pf.lastAdapt > 12000 && (pf.downs || 0) < 3) {
       // once the scaler has had to step down 3 times the device clearly cannot hold full resolution: stop trying to go back up
       this.resScale = Math.min(1, this.resScale * 1.06);

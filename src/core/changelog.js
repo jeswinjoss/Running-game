@@ -8,6 +8,15 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.12.1',
+    date: '2026-12-13',
+    title: 'Faster start',
+    items: [
+      { tag: 'better', text: 'The game loads faster: the runner models are about a third smaller, both download at the same time as the game, and are cached for your next visit.' },
+      { tag: 'better', text: 'Smoother on slow phones and laptops: if the game still cannot keep up at its lowest resolution, it also switches off the decorative effects.' },
+    ],
+  },
+  {
     version: '4.12.0',
     date: '2026-12-12',
     title: 'Smoother run, steadier Jay',
