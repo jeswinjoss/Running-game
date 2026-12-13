@@ -499,3 +499,7 @@ details.release[open] summary { margin-bottom: 10px; }
 @media (max-aspect-ratio: 19/20), (max-width: 720px) { .rail { top: 30%; max-height: calc(70% - 150px); } .lobby-title .tagline { padding: 0 48px; } }
 @media (max-height: 480px) { .rail { top: 70px; max-height: calc(100% - 78px); } }
 @media (prefers-reduced-motion: reduce) { .pop, .pop-card { transition: none; } }
+
+/* the menu drawer and its backdrop sit above the event rail */
+.lobby .scrim { z-index: 4; }
+.lobby .drawer { z-index: 5; }

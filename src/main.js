@@ -525,7 +525,7 @@ window.addEventListener('pageshow', (e) => {
   music.resume();
 });
 
-liveops = initLiveOps({ profile, goals, sfx, openDrawer, play, hasUnseen, onWallet: refreshChips });
+liveops = initLiveOps({ profile, goals, sfx, openDrawer, play, hasUnseen, onWallet: refreshChips, onFocus: (on) => game.lobby.setFocus(on) });
 liveops.refresh();
 
 /* ---------------- boot ---------------- */
