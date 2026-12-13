@@ -150,6 +150,18 @@ export class Environment {
       const x = -140 + i * 14 + Math.random() * 8, h = 28 + Math.random() * 26, w = 9 + Math.random() * 8;
       mesh(cone, treeMat, x, h / 2 - 3, -135 - Math.random() * 25, w, h, w);
     }
+    // ruined aqueduct and broken colonnade in the middle distance (two instanced draw calls)
+    const stoneM = this._own(new THREE.MeshStandardMaterial({ color: 0x827a66, roughness: 1, flatShading: true }));
+    const arch = this._own(new THREE.TorusGeometry(6, 1.3, 5, 10, Math.PI));
+    const arches = new THREE.InstancedMesh(arch, stoneM, 14), cols = new THREE.InstancedMesh(cyl, stoneM, 30), d = new THREE.Object3D();
+    let a = 0, c = 0;
+    const put = (im, i, x, y, z, sx, sy, sz) => { d.position.set(x, y, z); d.scale.set(sx, sy, sz); d.updateMatrix(); im.setMatrixAt(i, d.matrix); };
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 7; i++) put(arches, a++, side * (24 + i * 12), i === 4 ? 9 : 14, -118, 1, 1, 1);
+      for (let i = 0; i < 8; i++) put(cols, c++, side * (18 + i * 12), 5, -118, 1.5, 18, 1.5);
+      for (let i = 0; i < 7; i++) { const h = 7 + ((i * 7) % 11); put(cols, c++, side * (16 + i * 5), h / 2 - 1, -92 - (i % 3) * 7, 1.2, h, 1.2); }
+    }
+    kd.add(arches, cols);
     kd.visible = false;
     this.backdropKingdom = kd;
     this.scene.add(kd);
