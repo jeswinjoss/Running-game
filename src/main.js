@@ -365,6 +365,7 @@ function resetWorldUi() {
 
 /* ---------------- flow ---------------- */
 function showLobby() {
+  hud.classList.remove('frozen'); $('toast').classList.remove('show'); document.activeElement?.blur();
   game.quitToMenu();
   goals.refresh();
   music.setMode('lobby'); music.setDuck(false); music.setIntensity(0);
@@ -381,6 +382,7 @@ function showLobby() {
 
 /** Start a run immediately (Restart / Run again). Makes sure every overlay is dismissed. */
 function startRun() {
+  hud.classList.remove('frozen'); $('toast').classList.remove('show'); document.activeElement?.blur();
   music.setMode('run'); music.setDuck(false);
   resetWorldUi();
   screens.pause.classList.add('hidden');
@@ -459,10 +461,13 @@ async function play() {
 
 $('playBtn').addEventListener('click', play);
 $('pauseBtn').addEventListener('click', (e) => { game.togglePause(); e.currentTarget.blur(); });
-$('resumeBtn').addEventListener('click', () => game.togglePause());
-$('restartFromPauseBtn').addEventListener('click', startRun);
+// one menu action per tap: a double tap must not resume-then-restart or start two runs
+let menuLock = 0;
+const once = (fn) => () => { const now = performance.now(); if (now < menuLock) return; menuLock = now + 400; sfx.click(); fn(); };
+$('resumeBtn').addEventListener('click', once(() => { if (game.state === 'paused') game.togglePause(); }));
+$('restartFromPauseBtn').addEventListener('click', once(startRun));
 $('restartBtn').addEventListener('click', startRun);
-$('menuFromPauseBtn').addEventListener('click', showLobby);
+$('menuFromPauseBtn').addEventListener('click', once(showLobby));
 $('menuFromGameoverBtn').addEventListener('click', showLobby);
 
 game.input
@@ -473,8 +478,12 @@ game.input
   .on('pause', () => { if (!drawerOpen) return; if (currentView === 'menu') closeDrawer(); else openView('menu'); });
 
 game.onStateChange = (evt, g) => {
-  if (evt === 'pause') { screens.pause.classList.remove('hidden'); music.setDuck(true); }
-  else if (evt === 'resume') { screens.pause.classList.add('hidden'); music.setDuck(false); }
+  if (evt === 'pause') {
+    $('pauseStats').textContent = `Score ${$('score').textContent}  |  ${$('distance').textContent}  |  ${$('coins').textContent} coins`;
+    hud.classList.add('frozen'); screens.pause.classList.remove('hidden'); music.setDuck(true);
+    requestAnimationFrame(() => { if (g.state === 'paused') $('resumeBtn').focus({ preventScroll: true }); });
+  }
+  else if (evt === 'resume') { document.activeElement?.blur(); hud.classList.remove('frozen'); screens.pause.classList.add('hidden'); music.setDuck(false); }
   else if (evt === 'gameover') finishRun(g);
 };
 
