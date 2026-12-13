@@ -12,6 +12,9 @@ const DEFAULTS = {
   lastSeenVersion: null,
   goalsDay: null,
   goalsDone: [],
+  dailyDay: 0,          // next slot in the 7-day reward cycle
+  dailyLast: null,      // date of the last claim
+  eventSeen: null,
 };
 
 /** Coerce whatever was read from localStorage into a valid profile (a corrupted or hand-edited save must never crash the game). */
