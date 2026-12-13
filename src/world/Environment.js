@@ -7,6 +7,7 @@ import {
   makeAncientPathTexture, makeForestFloorTexture, PHASES_KINGDOM,
   createSky, createRays, createFireflies, createPhaseState, samplePhase, PHASES, PHASES_AURORA,
 } from '../core/gfx.js';
+import { createNatureMaterial } from './Nature.js';
 import { TrackSegment } from './TrackSegment.js';
 
 /**
@@ -208,7 +209,12 @@ export class Environment {
     // unlit so the mushrooms glow; brightness is driven by the day cycle
     const glowCap = this._own(new THREE.MeshBasicMaterial({ color: 0xffffff }));
 
+    const nature = createNatureMaterial();
+    this._own(nature.material);
+    this._own(nature.map);
+
     this.shared = {
+      nature: nature.material,
       tex: { stoneObstacle: obstacleTex },
       glowCap,
       geo: {

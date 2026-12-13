@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { TRACK } from '../core/constants.js';
+import { DEVICE } from '../core/device.js';
+import { NaturePatch } from './Nature.js';
 
 // scratch objects shared by every segment (no per-frame allocation)
 const _o = new THREE.Object3D();
@@ -8,20 +10,22 @@ const _m = new THREE.Matrix4();
 const _c = new THREE.Color();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
-const LEAF_TINTS = [0x2f7a3a, 0x3f9a45, 0x4aa84a, 0x2a6e44, 0x5fae3c];
-const BUSH_TINTS = [0x2d6b34, 0x3a8a3f, 0x4f9a3a, 0x2f5f3a];
-const ROCK_TINTS = [0x6d7a52, 0x7d8460, 0x5d6b48];
+// sprite names from the nature atlas
+const JUNGLE_TREES = ['oak-tree', 'oak-tree', 'apple-tree', 'birch-tree', 'willow-tree', 'pine-tree', 'cherry-blossom-tree'];
+const UNDERGROWTH = ['bush', 'fern', 'fern', 'hedge', 'lavender-bush'];
+const FLOWERS = ['tulip', 'rose', 'daisy-patch', 'forest-mushroom', 'toadstool-cluster', 'cattail'];
+const GROUND = ['boulder-rock-set', 'small-rock-set', 'tree-stump', 'fallen-log'];
+const ANCIENT_TREES = ['autumn-tree', 'autumn-tree', 'oak-tree', 'pine-tree', 'dead-tree'];
+const ANCIENT_GROUND = ['bush', 'fern', 'stone-wall', 'toadstool-cluster'];
 const GLOW_TINTS = [0x5ff0d8, 0xff7ad9, 0xffc24a, 0x7aa8ff];
 const CRYSTAL_TINTS = [0x5ff0ff, 0xff7ad9, 0xa78bff, 0x7affc8, 0xffc27a];
 const ISLAND_TINTS = [0x5a4a9a, 0x6a5ab0, 0x4a3a88];
-const ANCIENT_LEAF = [0x2f6a3a, 0x4a7a2a, 0x8a7a2a, 0xb08a2a, 0x3a5a3a];   // deep greens with autumn gold
-const ANCIENT_BUSH = [0x2a5a30, 0x4a6a28, 0x7a6a24, 0x35502e];
 
 /**
  * One reusable chunk of track, in either world.
  *  world 0  Lost Jungle   : stone path, trees, bushes, rocks, mushrooms, ruined pillars and arches
  *  world 1  Aurora Realm  : glowing crystal bridge over a cloud sea, crystals, floating islands, rune rings
- * The path itself is 4 merged meshes; all scenery is InstancedMesh (one draw call per kind of object), and
+ * The path itself is 4 merged meshes; built scenery is InstancedMesh and each world's plants are one sprite mesh, and
  * is re-dressed - not rebuilt - every time the segment is recycled. Only the active world's decor is drawn.
  */
 export class TrackSegment {
@@ -68,14 +72,11 @@ export class TrackSegment {
 
   _buildJungle() {
     const { geo, mat } = this.shared;
-    const P = this.jungle, T = 12;
-    this.n = { tree: T, bush: 10, rock: 8, mush: 12, pillar: 2 };
+    const P = this.jungle;
+    this.n = { mush: 12, pillar: 2 };
+    this.jungleNature = new NaturePatch(this.shared.nature, 64);
+    P.add(this.jungleNature.mesh);
     this.inst = {
-      trunk: this._inst(P, geo.trunk, mat.bark, T),
-      canopyA: this._inst(P, geo.canopy, mat.leaf, T, { colors: true }),
-      canopyB: this._inst(P, geo.canopy, mat.leaf, T, { colors: true }),
-      bush: this._inst(P, geo.bush, mat.leaf, this.n.bush, { colors: true }),
-      rock: this._inst(P, geo.rock, mat.rock, this.n.rock, { colors: true }),
       stem: this._inst(P, geo.stem, mat.stem, this.n.mush),
       cap: this._inst(P, geo.cap, mat.glowCap, this.n.mush, { colors: true }),
       shaft: this._inst(P, geo.pillar, mat.ruin, this.n.pillar, { shadow: true }),
@@ -101,12 +102,9 @@ export class TrackSegment {
   _buildKingdom() {
     const { geo, mat } = this.shared;
     const P = this.kingdom;
+    this.kingdomNature = new NaturePatch(this.shared.nature, 40);
+    P.add(this.kingdomNature.mesh);
     this.kInst = {
-      gTrunk: this._inst(P, geo.trunk, mat.bark, 6),
-      gCanA: this._inst(P, geo.canopy, mat.leaf, 6, { colors: true }),
-      gCanB: this._inst(P, geo.canopy, mat.leaf, 6, { colors: true }),
-      bush: this._inst(P, geo.bush, mat.leaf, 8, { colors: true }),
-      rock: this._inst(P, geo.rock, mat.rock, 6, { colors: true }),
       wall: this._inst(P, geo.wall, mat.ruin, 2, { shadow: true }),
       shaft: this._inst(P, geo.pillar, mat.ruin, 4, { shadow: true }),
       shaftCap: this._inst(P, geo.pillarCap, mat.gold, 4),
@@ -179,33 +177,24 @@ export class TrackSegment {
     const edge = TRACK.pathWidth / 2;
     const r = Math.random;
     const I = this.inst;
-    let ti = 0, bi = 0, ri = 0, mi = 0, pi = 0;
+    let mi = 0, pi = 0;
+    const N = this.jungleNature;
+    const lite = DEVICE.lowEnd;
+    const pick = (list) => list[(r() * list.length) | 0];
+    // one slot per plant along the segment (jittered), so they spread out instead of piling up
+    const row = (count, names, side, near, spread, hMin, hMax, tint) => {
+      for (let k = 0; k < count; k++) {
+        const z = ((k + r()) / count - 0.5) * L;
+        N.add(pick(names), side * (edge + near + r() * spread), z, hMin + r() * (hMax - hMin), tint, edge + 0.55);
+      }
+    };
+    N.begin();
 
     for (const side of [-1, 1]) {
-      for (let k = 0; k < 6; k++) {
-        const s = 0.8 + r() * 0.9;
-        const z = (r() - 0.5) * L;
-        const x = side * (edge + 2.2 + r() * 13);
-        _tree.copy(this._setTRS(x, 0, z, s, s * (0.9 + r() * 0.5), s, r() * Math.PI));
-        this._setLocal(I.trunk, ti, _tree, 0, 2, 0, 1, 1, 1);
-        this._setLocal(I.canopyA, ti, _tree, 0, 5.4, 0, 1.25, 0.95, 1.25);
-        this._setLocal(I.canopyB, ti, _tree, 0.7, 6.9, 0.2, 0.8, 0.7, 0.8);
-        this._tint(I.canopyA, ti, LEAF_TINTS);
-        this._tint(I.canopyB, ti, LEAF_TINTS);
-        ti++;
-      }
-      for (let k = 0; k < 5; k++) {
-        const s = 0.6 + r() * 0.9;
-        I.bush.setMatrixAt(bi, this._setTRS(side * (edge + 0.9 + r() * 4), 0.3 * s, (r() - 0.5) * L, s * 1.3, s * 0.8, s * 1.1, r() * 3));
-        this._tint(I.bush, bi, BUSH_TINTS);
-        bi++;
-      }
-      for (let k = 0; k < 4; k++) {
-        const s = 0.5 + r() * 1.1;
-        I.rock.setMatrixAt(ri, this._setTRS(side * (edge + 0.8 + r() * 5), 0.2 * s, (r() - 0.5) * L, s, s * 0.7, s, r() * Math.PI, r() * 0.5, r() * 0.5));
-        this._tint(I.rock, ri, ROCK_TINTS);
-        ri++;
-      }
+      row(lite ? 4 : 6, JUNGLE_TREES, side, 2.6, 11, 5.5, 9, 0xc8d8c0);
+      row(lite ? 4 : 7, UNDERGROWTH, side, 0.7, 4, 0.8, 1.6, 0xd4e0cc);
+      row(lite ? 3 : 6, FLOWERS, side, 0.55, 2.5, 0.45, 0.9, 0xffffff);
+      row(lite ? 2 : 4, GROUND, side, 0.8, 5, 0.5, 1.2, 0xdddddd);
       for (let k = 0; k < 6; k++) {
         const s = 0.7 + r() * 1.1;
         const x = side * (edge + 0.5 + r() * 3.5), z = (r() - 0.5) * L;
@@ -239,6 +228,7 @@ export class TrackSegment {
       I.archPost.setMatrixAt(0, ZERO); I.archPost.setMatrixAt(1, ZERO);
       I.archBeam.setMatrixAt(0, ZERO); I.archMoss.setMatrixAt(0, ZERO);
     }
+    N.end();
     this._flush(I);
   }
 
@@ -285,34 +275,22 @@ export class TrackSegment {
     const edge = TRACK.pathWidth / 2;
     const r = Math.random;
     const I = this.kInst;
-    let gi = 0, bi = 0, ri = 0, wi = 0, si = 0, ti = 0, hi = 0, ci = 0, pi = 0;
+    let wi = 0, si = 0, ti = 0, hi = 0, ci = 0, pi = 0;
+    const N = this.kingdomNature;
+    const lite = DEVICE.lowEnd;
+    const pick = (list) => list[(r() * list.length) | 0];
+    const row = (count, names, side, near, spread, hMin, hMax, tint) => {
+      for (let k = 0; k < count; k++) {
+        const z = ((k + r()) / count - 0.5) * L;
+        N.add(pick(names), side * (edge + near + r() * spread), z, hMin + r() * (hMax - hMin), tint, edge + 0.55);
+      }
+    };
+    N.begin();
 
     for (const side of [-1, 1]) {
-      // giant ancient trees: thick trunks, huge canopies of dark green and autumn gold
-      for (let k = 0; k < 3; k++) {
-        const s = 1.9 + r() * 1.1;
-        const z = (k / 3 - 0.5) * L + r() * 8;
-        const x = side * (edge + 3.4 + r() * 9);
-        _tree.copy(this._setTRS(x, 0, z, s, s * (1 + r() * 0.4), s, r() * Math.PI));
-        this._setLocal(I.gTrunk, gi, _tree, 0, 2, 0, 1.3, 1.3, 1.3);
-        this._setLocal(I.gCanA, gi, _tree, 0, 6.4, 0, 1.6, 1.05, 1.6);
-        this._setLocal(I.gCanB, gi, _tree, 0.9, 8.3, 0.3, 1.0, 0.8, 1.0);
-        this._tint(I.gCanA, gi, ANCIENT_LEAF);
-        this._tint(I.gCanB, gi, ANCIENT_LEAF);
-        gi++;
-      }
-      for (let k = 0; k < 4; k++) {
-        const s = 0.6 + r() * 0.9;
-        I.bush.setMatrixAt(bi, this._setTRS(side * (edge + 0.9 + r() * 4.5), 0.3 * s, (r() - 0.5) * L, s * 1.3, s * 0.8, s * 1.1, r() * 3));
-        this._tint(I.bush, bi, ANCIENT_BUSH);
-        bi++;
-      }
-      for (let k = 0; k < 3; k++) {
-        const s = 0.5 + r() * 1.1;
-        I.rock.setMatrixAt(ri, this._setTRS(side * (edge + 0.8 + r() * 5), 0.2 * s, (r() - 0.5) * L, s, s * 0.7, s, r() * Math.PI, r() * 0.5, r() * 0.5));
-        this._tint(I.rock, ri, ROCK_TINTS);
-        ri++;
-      }
+      row(lite ? 3 : 4, ANCIENT_TREES, side, 3.6, 10, 9, 14, 0xb8b098);
+      row(lite ? 3 : 5, ANCIENT_GROUND, side, 0.9, 4.5, 0.8, 1.7, 0xc8bca0);
+      row(lite ? 2 : 3, GROUND, side, 0.8, 5, 0.6, 1.3, 0xc0b49c);
       // a crumbling stretch of the old kingdom wall
       if (r() > 0.45) {
         I.wall.setMatrixAt(wi, this._setTRS(side * (edge + 5 + r() * 2), 1.3, (r() - 0.5) * (L - 6), 1, 0.6 + r() * 0.6, 1, Math.PI / 2 + (r() - 0.5) * 0.2));
@@ -369,10 +347,13 @@ export class TrackSegment {
       I.archPost.setMatrixAt(0, ZERO); I.archPost.setMatrixAt(1, ZERO);
       I.archBeam.setMatrixAt(0, ZERO); I.archGold.setMatrixAt(0, ZERO);
     }
+    N.end();
     this._flush(I);
   }
 
   dispose() {
+    this.jungleNature.dispose();
+    this.kingdomNature.dispose();
     for (const key in this.kInst) this.kInst[key].dispose();
     for (const key in this.inst) this.inst[key].dispose();
     for (const key in this.fInst) this.fInst[key].dispose();
