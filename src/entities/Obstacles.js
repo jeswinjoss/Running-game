@@ -18,6 +18,8 @@ import { LANE_WIDTH, PLAYER, SPAWN, TRAP } from '../core/constants.js';
  *  - 'spikes' : spikes shoot out of the floor in one lane            -> jump
  *  - 'flood'  : a flood surges across ALL lanes                      -> jump
  */
+import { dressKingdom, tickTrapFx, resetTrapFx } from '../world/TrapFx.js';
+
 const HALF_DEPTH = 0.55; // collision half-depth along z (obstacle + player body)
 const W = LANE_WIDTH - 0.3;
 const HIDDEN = new Set(['fire', 'spikes', 'flood']);
@@ -348,13 +350,16 @@ export class ObstaclePool {
     flood.add(water, foam);
     flood.userData = { water, foam };
 
-    return { barrier, beam, blocker, fire, spikes, flood };
+    const parts = { barrier, beam, blocker, fire, spikes, flood };
+    dressKingdom(this, parts);
+    return parts;
   }
 
   /** Put a hidden trap back into its disguised, dormant look. */
   _resetHidden(o) {
     const u = o.parts[o.type]?.userData;
     if (!u) return;
+    resetTrapFx(u);
     if (u.hot) u.hot.visible = false;
     if (u.flames) u.flames.visible = false;
     if (u.plate) u.plate.position.x = 0;
@@ -475,8 +480,10 @@ export class ObstaclePool {
           o.stateT += dt;
           if (o.state === 1 && o.stateT >= TRAP.telegraph) { o.state = 2; o.stateT = 0; this.onArm?.(o); }
         }
-        if (o.state > 0) this._animateHidden(o);
+        if (o.state > 0) { this._animateHidden(o); tickTrapFx(o, this.time, this.fxOn !== false); }
       }
+
+      if (this.theme === 2 && o.type === 'blocker') this._kingdom.mat.redEye.color.setRGB(0.75 + 0.25 * Math.sin(this.time * 5), 0.04, 0.02);
 
       if (!o.resolved && (o.all || o.lane === player.lane)) {
         const H = o.half;
