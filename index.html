@@ -121,7 +121,7 @@
       <div class="stat"><span class="label">Coins</span><span id="coins">0</span></div>
       <div class="stat"><span class="label">Distance</span><span id="distance">0m</span></div>
     </div>
-    <button id="pauseBtn" aria-label="Pause" tabindex="-1">&#10074;&#10074;</button>
+    <button id="pauseBtn" aria-label="Pause" tabindex="-1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zm7 0h3v14h-3z"/></svg></button>
     <div class="hud-center">
       <div id="combo" class="combo hidden">x2</div>
       <div id="fxRow" class="fx-row"></div>
@@ -226,11 +226,15 @@
   </div>
 
   <!-- ================= PAUSE / GAME OVER ================= -->
-  <div id="pause" class="screen hidden">
-    <h1>Paused</h1>
-    <button class="btn primary" id="resumeBtn">Resume</button>
-    <button class="btn ghost" id="restartFromPauseBtn">Restart</button>
-    <button class="btn ghost" id="menuFromPauseBtn">Back to menu</button>
+  <div id="pause" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+    <div class="tablet">
+      <h1 id="pauseTitle">Paused</h1>
+      <p class="run-now" id="pauseStats"></p>
+      <button class="slab gold" id="resumeBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Resume</span></button>
+      <button class="slab" id="restartFromPauseBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a5 5 0 11-5 5H5a7 7 0 107-7z"/></svg><span>Restart</span></button>
+      <button class="slab" id="menuFromPauseBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2 9v2h2v8H2v2h20v-2h-2v-8h2V9zM7 11h3v8H7zm7 0h3v8h-3z"/></svg><span>Main menu</span></button>
+      <p class="note">Restart or Main menu ends this run.</p>
+    </div>
   </div>
 
   <div id="gameover" class="screen hidden">
