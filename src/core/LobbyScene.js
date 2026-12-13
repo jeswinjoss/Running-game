@@ -7,11 +7,13 @@ import {
   createSky, createRays, createFireflies, createPhaseState,
 } from './gfx.js';
 
+import { LOBBY } from './constants.js';
 const AVATAR_SCALE = 1.18;           // on top of the model's own scale: about 2.9 m on the dais
 const DAIS_TOP = 0.52;                // the top face of the upper dais disc (0.44 + 0.16 / 2): the runner's soles stand exactly on it
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const TAU = Math.PI * 2;
+const DISC_H = 0.07;                  // rotating turntable on top of the dais
 const wrapAngle = (a) => a - Math.round(a / TAU) * TAU;   // into (-PI, PI]: easing back takes the short way round
 
 /**
@@ -32,6 +34,9 @@ export class LobbyScene {
     this.pointer = { x: 0, y: 0 };      // raw, -1..1
     this._ptr = { x: 0, y: 0 };         // smoothed
     this.spin = 0;                      // user drag rotation
+    this.autoYaw = 0;                   // turntable angle
+    this.spinSpeed = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : LOBBY.spinSpeed;
+    this.focus = 0; this.focusTarget = 0;   // camera close-up while the hero popup is open
     this.spinVel = 0;
     this.dragging = false;
     this._dragMoved = 0;
@@ -276,6 +281,23 @@ export class LobbyScene {
     this.contactShadow.rotation.x = -Math.PI / 2; this.contactShadow.position.set(0, DAIS_TOP + 0.006, 0);
     this.contactShadow.renderOrder = 1;
     this.scene.add(this.contactShadow);
+
+    // turntable: carries the runner; the gold studs make its rotation visible
+    this.turntable = new THREE.Group(); this.turntable.position.y = DAIS_TOP;
+    const disc = new THREE.Mesh(own(new THREE.CylinderGeometry(1.15, 1.2, DISC_H, 40)), own(new THREE.MeshStandardMaterial({ color: 0x8f856c, roughness: 0.6, metalness: 0.15 })));
+    disc.position.y = DISC_H / 2; disc.receiveShadow = true;
+    const gold = own(new THREE.MeshStandardMaterial({ color: 0xffd36a, emissive: 0x7a5200, roughness: 0.35, metalness: 0.6 }));
+    const edge = new THREE.Mesh(own(new THREE.TorusGeometry(1.15, 0.025, 6, 48)), gold);
+    edge.rotation.x = Math.PI / 2; edge.position.y = DISC_H;
+    this.turntable.add(disc, edge);
+    const stud = own(new THREE.BoxGeometry(0.16, 0.02, 0.07));
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU, m = new THREE.Mesh(stud, gold);
+      m.position.set(Math.cos(a) * 0.96, DISC_H + 0.008, Math.sin(a) * 0.96); m.rotation.y = -a; this.turntable.add(m);
+    }
+    this.scene.add(this.turntable);
+    this.contactShadow.position.y = DAIS_TOP + DISC_H + 0.006;
+    const fill = new THREE.DirectionalLight(0xfff1e0, 0.7); fill.position.set(-2, 3, 6); this.scene.add(fill);
 
     // ---- helper: a decorated pine (stacked cones + snow caps), returns a group ----
     const coneGeo = own(new THREE.ConeGeometry(1, 1, 9));
@@ -566,7 +588,7 @@ export class LobbyScene {
 
   _buildAvatar() {
     this.avatarRoot = new THREE.Group();
-    this.avatarRoot.position.set(0, DAIS_TOP, 0);
+    this.avatarRoot.position.set(0, DAIS_TOP + DISC_H, 0);
     this.avatar = new GlbCharacter();             // Explorer Jay, detailed version
     this.avatar.root.scale.setScalar(AVATAR_SCALE);
     this.avatarRoot.add(this.avatar.root);
@@ -622,11 +644,13 @@ export class LobbyScene {
     this.introActive = false;
     this._introDone = null;
     this.intro = 0;
-    this.avatarRoot.position.set(0, DAIS_TOP, 0);
+    this.spin = this.spinVel = this.autoYaw = this.focus = this.focusTarget = 0;
+    this.avatarRoot.position.set(0, DAIS_TOP + DISC_H, 0);
     this.avatar.setMode('idle');
     this.particles.clear();
   }
 
+  setFocus(on) { this.focusTarget = on ? 1 : 0; }
   leave() { this.active = false; this.dragging = false; }
 
   /** Avatar breaks into a run and the camera pushes in; onDone fires when it is time to start the real run. */
@@ -636,7 +660,8 @@ export class LobbyScene {
     this.introT = 0;
     this._introDone = onDone;
     this.dragging = false;
-    this.spin = wrapAngle(this.spin);
+    this.spin = wrapAngle(this.spin + this.autoYaw);
+    this.autoYaw = this.focusTarget = 0;
     this.avatar.setMode('run');
     this.particles.burst(0, 0.7, 0.4, 0xffd9a0, 24, 3.4, 0.8, -3, 0.4);
   }
@@ -670,29 +695,28 @@ export class LobbyScene {
     this._ptr.x += (this.pointer.x - this._ptr.x) * pk;
     this._ptr.y += (this.pointer.y - this._ptr.y) * pk;
 
-    // drag-to-spin with inertia, easing back to the default pose when left alone
+    // drag adds to the turntable angle (with inertia); the slow rotation carries on from wherever it was left
     if (!this.dragging) {
-      this.spin += this.spinVel * dt * 60;   // spinVel is "radians per frame at 60 fps": keeps inertia identical at any refresh rate
+      this.spin += this.spinVel * dt * 60;   // spinVel is "radians per frame at 60 fps"
       this.spinVel *= Math.exp(-5 * dt);
-      if (t - this.idleSince > 1.6) {
-        this.spin = wrapAngle(this.spin);
-        this.spin += (0 - this.spin) * (1 - Math.exp(-1.4 * dt));
-      }
+      if (!this.introActive) this.autoYaw = (this.autoYaw + this.spinSpeed * dt) % TAU;
     }
+    this.focus += (this.focusTarget - this.focus) * (1 - Math.exp(-5 * dt));
 
     // the avatar only breathes (the idle clip): no waving, no jumping, no raised hands
     if (!this.introActive) this.avatar.setMode('idle');
 
     // intro run-out
     let yaw;
-    const faceYaw = Math.PI + (-0.32 * L.shift - 0.05) + this._ptr.x * 0.3 + this.spin;
+    const faceYaw = Math.PI + (-0.32 * L.shift - 0.05) + this._ptr.x * 0.3 + this.spin + this.autoYaw;
+    this.turntable.rotation.y = this.spin + this.autoYaw;
     if (this.introActive) {
       this.introT += dt;
       const k = clamp(this.introT / 0.85, 0, 1);
       const e = k * k * (3 - 2 * k);
       this.intro = e;
       // turn from facing the camera round to facing down the track (2*PI == facing -z)
-      yaw = lerp(faceYaw, Math.PI * 2, clamp(this.introT / 0.35, 0, 1));
+      yaw = lerp(faceYaw, wrapAngle(faceYaw - Math.PI) > 0 ? TAU : 0, clamp(this.introT / 0.35, 0, 1));
       this.avatarRoot.position.z = -e * e * 7;
       if (k >= 1) {
         const done = this._introDone;
@@ -754,9 +778,9 @@ export class LobbyScene {
     cam.position.set(
       L.camX + px * 0.55 + Math.sin(t * 0.3) * 0.12,
       L.camY + py * 0.2 + Math.sin(t * 0.37) * 0.05,
-      L.camZ - this.intro * 3.4,
+      L.camZ - this.intro * 3.4 - this.focus * 1.3 + Math.max(0, 0.55 - cam.aspect) * 6,   // step back on very tall screens
     );
-    cam.lookAt(L.camX * 0.55 + px * 0.2, L.lookY - this.intro * 0.3, this.avatarRoot.position.z * 0.6);
+    cam.lookAt(L.camX * 0.55 + px * 0.2, L.lookY - this.intro * 0.3 - this.focus * 0.5, this.avatarRoot.position.z * 0.6);
     this.sky.mesh.position.copy(cam.position);
   }
 

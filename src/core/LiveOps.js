@@ -12,7 +12,7 @@ const ICONS = {
 };
 const LABELS = { daily: 'Daily', chars: 'Heroes', event: 'Winter', goals: 'Missions', leaderboard: 'Ranks', news: 'News' };
 
-export function initLiveOps({ profile, goals, sfx, openDrawer, play, hasUnseen, onWallet }) {
+export function initLiveOps({ profile, goals, sfx, openDrawer, play, hasUnseen, onWallet, onFocus }) {
   const lobby = document.getElementById('lobby');
   const rail = Object.assign(document.createElement('nav'), { className: 'rail' });
   rail.setAttribute('aria-label', 'Events');
@@ -67,14 +67,14 @@ export function initLiveOps({ profile, goals, sfx, openDrawer, play, hasUnseen, 
       action('Play now', () => { close(); play(); });
     },
   };
-  function close() { if (!open) return; const k = open; open = null; pop.classList.remove('on'); pop.inert = true; rail.querySelector(`[data-k="${k}"]`).focus({ preventScroll: true }); }
+  function close() { if (!open) return; const k = open; open = null; onFocus(false); pop.classList.remove('on'); pop.inert = true; rail.querySelector(`[data-k="${k}"]`).focus({ preventScroll: true }); }
 
   rail.addEventListener('click', (e) => {
     const k = e.target.closest('button')?.dataset.k;
     if (!k) return;
     sfx.unlock(); sfx.click();
     if (!views[k]) return openDrawer(k);
-    open = k; pop.dataset.k = k; views[k](); pop.inert = false; pop.classList.add('on');
+    open = k; onFocus(k === 'chars'); pop.dataset.k = k; views[k](); pop.inert = false; pop.classList.add('on');
     pop.querySelector('.pop-x').focus({ preventScroll: true });
   });
   pop.addEventListener('click', (e) => { if (e.target === pop || e.target.closest('.pop-x')) close(); });

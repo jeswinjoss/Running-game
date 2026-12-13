@@ -103,3 +103,6 @@ export const TRAP = {
   telegraph: 0.5,       // seconds between waking up and becoming dangerous
   floodHalfDepth: 1.4,  // the flood is a pool about 2.8 m long
 };
+
+/** Lobby showcase. spinSpeed is in radians per second (0.35 = one turn every 18 s); 0 stops the turntable. */
+export const LOBBY = { spinSpeed: 0.35 };
