@@ -1,3 +1,4 @@
+import { initLiveOps } from './core/LiveOps.js';
 import { Game } from './core/Game.js';
 import { Leaderboard } from './core/Leaderboard.js';
 import { Profile, Goals } from './core/Storage.js';
@@ -80,14 +81,17 @@ let starting = false;
 
 /* ---------------- lobby chips + badges ---------------- */
 function refreshChips() {
+  liveops?.refresh();
   $('walletCoins').textContent = fmt(profile.get('wallet'));
   $('bestScore').textContent = fmt(leaderboard.best());
   const done = goals.list.filter((g) => goals.isDone(g.id)).length;
   $('goalsCount').textContent = `${done}/${goals.list.length}`;
 }
 
+var liveops;   // created at the bottom, once the drawer and play() exist
 const hasUnseen = () => profile.get('lastSeenVersion') !== APP_VERSION;
 function refreshNewsBadges() {
+  liveops?.refresh();
   const unseen = hasUnseen();
   $('menuBadge').classList.toggle('hidden', !unseen);
   $('newsDot').classList.toggle('hidden', !unseen);
@@ -472,7 +476,7 @@ $('menuFromGameoverBtn').addEventListener('click', showLobby);
 
 game.input
   .on('start', () => {
-    if (game.state === 'ready' && !drawerOpen) play();
+    if (game.state === 'ready' && !drawerOpen && !liveops.isOpen()) play();
     else if (game.state === 'gameover') startRun();
   })
   .on('pause', () => { if (!drawerOpen) return; if (currentView === 'menu') closeDrawer(); else openView('menu'); });
@@ -542,3 +546,6 @@ function bootOnce() { if (booted) return; booted = true; boot(); }
 // two chained callbacks = "after the next frame has been painted"; the timer is a fallback for background tabs
 requestAnimationFrame(() => setTimeout(bootOnce, 0));
 setTimeout(bootOnce, 1500);
+
+liveops = initLiveOps({ profile, goals, sfx, openDrawer, play, hasUnseen, onWallet: refreshChips });
+liveops.refresh();
