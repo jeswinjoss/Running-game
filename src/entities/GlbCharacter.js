@@ -44,8 +44,12 @@ export class GlbCharacter {
           import('three/examples/jsm/utils/SkeletonUtils.js'),
         ]);
         assets.clone = clone;
-        const gltf = await new GLTFLoader().loadAsync(MODEL_URL, (e) => { if (e.total) assets.progress = Math.min(0.85, (e.loaded / e.total) * 0.85); });
-        assets.progress = Math.max(assets.progress, 0.85);
+        // both files download at the same time (the light runner used to wait for the detailed one to finish)
+        const part = [0, 0];
+        const track = (k) => (e) => { if (e.total) { part[k] = e.loaded / e.total; assets.progress = Math.min(0.9, part[0] * 0.75 + part[1] * 0.15); } };
+        const loPromise = new GLTFLoader().loadAsync(MODEL_LO_URL, track(1)).catch((err) => { console.warn('Light runner model not available, using the detailed one', err); return null; });
+        const gltf = await new GLTFLoader().loadAsync(MODEL_URL, track(0));
+        assets.progress = Math.max(assets.progress, 0.9);
         gltf.scene.traverse((o) => {
           if (!o.isMesh) return;
           o.castShadow = true;
@@ -78,10 +82,10 @@ export class GlbCharacter {
         assets.clips = Object.fromEntries(gltf.animations.map((c) => [c.name, c]));
         // the light version: same skeleton and UVs, a quarter of the triangles. It borrows the detailed model's material
         // (so the textures exist once on the GPU). If it cannot be loaded the detailed one is used everywhere.
-        try {
+        const lo = await loPromise;
+        if (lo) {
           let mat = null;
           gltf.scene.traverse((o) => { if (o.isMesh && !mat) mat = o.material; });
-          const lo = await new GLTFLoader().loadAsync(MODEL_LO_URL);
           lo.scene.traverse((o) => {
             if (!o.isMesh) return;
             o.material.dispose();
@@ -89,7 +93,7 @@ export class GlbCharacter {
             o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false;
           });
           assets.lo = lo.scene;
-        } catch (err) { console.warn('Light runner model not available, using the detailed one', err); }
+        }
         assets.ready = true;   // only now: runners made from here on get the light version
       } catch (err) {
         console.warn('Runner model could not be loaded, using the built-in runner', err);
