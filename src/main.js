@@ -8,6 +8,9 @@ import { CHANGELOG, APP_VERSION } from './core/changelog.js';
 import { POWERUP_KINDS } from './entities/Powerups.js';
 import { GlbCharacter } from './entities/GlbCharacter.js';
 
+// start downloading and parsing the runner model right away: it overlaps with building the 3D world below
+GlbCharacter.load();
+
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) {
   const n = document.createElement(tag);
