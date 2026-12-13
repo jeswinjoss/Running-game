@@ -29,6 +29,17 @@ const TILT = {
 const assets = { scene: null, lo: null, clips: null, promise: null, ready: false, progress: 0 };
 const clamp = THREE.MathUtils.clamp;
 
+/** Say on screen why the runner is a stand-in (phones have no console). */
+async function reportModelError(err) {
+  let why = String(err?.message || err);
+  try { const r = await fetch(MODEL_URL, { cache: 'reload' }); why = `HTTP ${r.status}, ${r.headers.get('content-type')}. ${why}`; } catch { /* offline */ }
+  const box = document.createElement('button');
+  box.textContent = `Jay's model did not load (${MODEL_URL}): ${why.slice(0, 160)}. Tap to reload.`;
+  box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;padding:10px;border:0;border-radius:8px;background:#8a2018;color:#fff;font:13px sans-serif';
+  box.onclick = () => location.reload();
+  document.body.append(box);
+}
+
 export class GlbCharacter {
   static get ready() { return assets.ready; }
   /** 0..1 download / setup progress of the runner model (for the loading screen). */
@@ -48,7 +59,9 @@ export class GlbCharacter {
         const part = [0, 0];
         const track = (k) => (e) => { if (e.total) { part[k] = e.loaded / e.total; assets.progress = Math.min(0.9, part[0] * 0.75 + part[1] * 0.15); } };
         const loPromise = new GLTFLoader().loadAsync(MODEL_LO_URL, track(1)).catch((err) => { console.warn('Light runner model not available, using the detailed one', err); return null; });
-        const gltf = await new GLTFLoader().loadAsync(MODEL_URL, track(0));
+        // retry once on a fresh URL, so a broken copy cached by the browser or host cannot stick
+        const gltf = await new GLTFLoader().loadAsync(MODEL_URL, track(0))
+          .catch(() => new GLTFLoader().loadAsync(`${MODEL_URL}?retry=${Date.now()}`, track(0)));
         assets.progress = Math.max(assets.progress, 0.9);
         gltf.scene.traverse((o) => {
           if (!o.isMesh) return;
@@ -97,6 +110,7 @@ export class GlbCharacter {
         assets.ready = true;   // only now: runners made from here on get the light version
       } catch (err) {
         console.warn('Runner model could not be loaded, using the built-in runner', err);
+        reportModelError(err);
       }
       return assets.ready;
     })();
