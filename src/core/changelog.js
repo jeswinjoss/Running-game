@@ -8,6 +8,15 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.13.0',
+    date: '2026-12-13',
+    title: 'Living nature',
+    items: [
+      { tag: 'new', text: 'The Lost Jungle and Ancient Kingdom now have painted trees, flowers, ferns, rocks, logs and mushrooms.' },
+      { tag: 'better', text: 'All the plants on a stretch of track are drawn in a single step, which is lighter on the device than the old block-shaped ones.' },
+    ],
+  },
+  {
     version: '4.12.1',
     date: '2026-12-13',
     title: 'Faster start',

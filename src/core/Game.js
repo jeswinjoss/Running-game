@@ -12,6 +12,7 @@ import { POWERUP_KINDS } from '../entities/Powerups.js';
 import { Environment } from '../world/Environment.js';
 import { Spawner } from '../world/Spawner.js';
 import { RUN, SCORE, POWERUP, COMBO, MILESTONE_STEP, WORLDS, PORTAL_TIME, LEVEL } from './constants.js';
+import { natureReady } from '../world/Nature.js';
 
 const DEATH_TIME = 0.9; // seconds of slow-motion tumble before the Game over screen
 
@@ -136,7 +137,7 @@ export class Game {
   /** Load the real 3D runner model (once). Resolves when it is ready (or when it could not be loaded). */
   loadModels() {
     if (!this._models) {
-      this._models = GlbCharacter.load().then((ok) => {
+      this._models = Promise.all([GlbCharacter.load(), natureReady]).then(([ok]) => {
         // new shaders (skinned mesh): prepare them too, but only if the first warm-up is already finished and nobody is running
         if (ok && this.isWarm && this.state === 'ready') { this._warm = null; this.isWarm = false; this.warmUp(); }
         return ok;
