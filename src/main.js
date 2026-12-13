@@ -525,6 +525,9 @@ window.addEventListener('pageshow', (e) => {
   music.resume();
 });
 
+liveops = initLiveOps({ profile, goals, sfx, openDrawer, play, hasUnseen, onWallet: refreshChips });
+liveops.refresh();
+
 /* ---------------- boot ---------------- */
 $('newsToast').classList.toggle('hidden', !hasUnseen());
 showLobby();
@@ -546,6 +549,3 @@ function bootOnce() { if (booted) return; booted = true; boot(); }
 // two chained callbacks = "after the next frame has been painted"; the timer is a fallback for background tabs
 requestAnimationFrame(() => setTimeout(bootOnce, 0));
 setTimeout(bootOnce, 1500);
-
-liveops = initLiveOps({ profile, goals, sfx, openDrawer, play, hasUnseen, onWallet: refreshChips });
-liveops.refresh();
