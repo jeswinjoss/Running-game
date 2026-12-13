@@ -184,11 +184,11 @@
 
       <div class="drawer-body" id="drawerBody">
         <nav class="dview active" id="view-menu">
-          <button class="menu-row" data-view="leaderboard"><svg viewBox="0 0 24 24"><path d="M7 21V10M12 21V3M17 21v-7"/></svg><span>Leaderboard</span><i></i></button>
-          <button class="menu-row" data-view="goals"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Daily goals</span><em id="goalsCount"></em><i></i></button>
-          <button class="menu-row" data-view="news"><svg viewBox="0 0 24 24"><path d="M4 4h16v14l-4 2H4z"/><path d="M8 9h8M8 13h5"/></svg><span>What's new</span><em class="dot hidden" id="newsDot">NEW</em><i></i></button>
-          <a class="menu-row" id="aboutLink" href="/about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 11h1.5v6H11"/></svg><span>About</span><i></i></a>
-          <button class="menu-row" data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Settings</span><i></i></button>
+          <button class="menu-row m-leaderboard tile" data-view="leaderboard"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 4 0 0 0 4 5M17 6h3a3 4 0 0 1-4 5M12 14v4M8 20h8"/></svg></span><span class="txt"><b>Leaderboard</b><small>Your best runs</small></span></button>
+          <button class="menu-row m-goals tile" data-view="goals"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="f" cx="11" cy="13" r="8"/><circle cx="11" cy="13" r="8"/><circle cx="11" cy="13" r="3.5"/><path d="M11 13l8-8M16 5h3v3"/></svg></span><span class="txt"><b>Daily goals</b><small>Earn treasure</small></span><em id="goalsCount"></em></button>
+          <button class="menu-row m-news" data-view="news"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7z"/><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20.5h4"/></svg></span><span class="txt"><b>What's new</b><small>Latest updates</small></span><em class="dot hidden" id="newsDot">NEW</em></button>
+          <button class="menu-row m-settings" data-view="settings"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle class="f" cx="16" cy="7" r="3"/><circle cx="16" cy="7" r="3"/><circle class="f" cx="8" cy="17" r="3"/><circle cx="8" cy="17" r="3"/></svg></span><span class="txt"><b>Settings</b><small>Sound and graphics</small></span></button>
+          <a class="menu-row m-about" id="aboutLink" href="/about"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3 5c4-1.5 7 0 9 1.5C14 5 17 3.500 21 5v14c-4-1.500-7 0-9 1.500C10 19 7 17.500 3 19z"/><path d="M3 5c4-1.5 7 0 9 1.5C14 5 17 3.5 21 5v14c-4-1.5-7 0-9 1.5C10 19 7 17.5 3 19zM12 6.5v14"/></svg></span><span class="txt"><b>How to play</b><small>Controls, power-ups and worlds</small></span></a>
           <p class="version" id="versionLabel"></p>
         </nav>
 
@@ -208,10 +208,10 @@
         </div>
 
         <div class="dview" id="view-settings">
-          <label class="setting"><span>Music</span><input type="checkbox" id="setMusic"><b class="switch"></b></label>
-          <label class="setting"><span>Sound effects</span><input type="checkbox" id="setSound"><b class="switch"></b></label>
-          <label class="setting"><span>Vibration</span><input type="checkbox" id="setHaptics"><b class="switch"></b></label>
-          <label class="setting"><span>Show FPS</span><input type="checkbox" id="setFps"><b class="switch"></b></label>
+          <label class="setting"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Music</span><input type="checkbox" id="setMusic"><b class="switch"></b></label>
+          <label class="setting"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg>Sound effects</span><input type="checkbox" id="setSound"><b class="switch"></b></label>
+          <label class="setting"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4 9v6M20 9v6"/></svg>Vibration</span><input type="checkbox" id="setHaptics"><b class="switch"></b></label>
+          <label class="setting"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0M12 17l4-5"/></svg>Show FPS</span><input type="checkbox" id="setFps"><b class="switch"></b></label>
           <div class="setting col">
             <span>Graphics</span>
             <div class="seg" id="setQuality">
