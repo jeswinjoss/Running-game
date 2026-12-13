@@ -24,7 +24,28 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Temple Runner – Free Online Endless Runner Game" />
   <meta name="twitter:description" content="Free browser game: run, jump and slide through a jungle temple, then cross a portal into the Aurora Realm." />
+  <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="bingbot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="subject" content="Free online 3D endless runner browser game" />
+  <meta name="category" content="Games, Arcade, Endless runner" />
+  <meta name="classification" content="Games" />
+  <meta name="rating" content="general" />
+  <meta name="coverage" content="Worldwide" />
+  <meta name="HandheldFriendly" content="true" />
+  <meta name="msapplication-TileColor" content="#0f1d14" />
+  <meta name="msapplication-tap-highlight" content="no" />
+  <meta name="twitter:domain" content="www.templerunner.online" />
+  <meta property="og:locale:alternate" content="en_GB" />
+  <meta property="og:updated_time" content="2026-12-13T00:00:00Z" />
+  <meta property="article:author" content="Jeswin Jose" />
   <!--SEO_URLS-->
+  <!--SEO_SCHEMA-->
+  <!-- the runner model starts downloading with the page, in parallel with the scripts -->
+  <link rel="preload" as="fetch" href="/models/jay.glb" crossorigin />
+  <link rel="preload" as="fetch" href="/models/jay_lo.glb" crossorigin />
+  <link rel="dns-prefetch" href="https://pagead2.googlesyndication.com" />
+  <link rel="dns-prefetch" href="https://www.googletagmanager.com" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
   <link rel="shortcut icon" href="/favicon.ico" />
@@ -46,8 +67,19 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Nunito+Sans:wght@400;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Nunito+Sans:wght@400;600;700;800&display=swap"></noscript>
   <link rel="stylesheet" href="/src/style.css" />
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3414397064083713"
-     crossorigin="anonymous"></script>
+<script>
+  /* AdSense is loaded after the page has finished loading and the browser is idle (like Tag Manager below), so the game's own files get the bandwidth first */
+  (function () {
+    var load = function () {
+      var s = document.createElement('script');
+      s.async = true; s.crossOrigin = 'anonymous';
+      s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3414397064083713';
+      document.head.appendChild(s);
+    };
+    var idle = function () { if (window.requestIdleCallback) window.requestIdleCallback(load, { timeout: 5000 }); else setTimeout(load, 3000); };
+    if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle);
+  })();
+</script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}

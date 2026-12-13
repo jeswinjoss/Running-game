@@ -59,3 +59,7 @@ open the game with `?score=9900` (every run then starts with that score). World 
 - Tag Manager loads after the page `load` event when idle. The AdSense tag stays in `<head>` as Google requires for verification.
 - `vite.config.js` inlines the small built CSS file into `index.html` (no extra render-blocking request).
 - `vercel.json` sets long cache headers for hashed assets and a week for icons / share image.
+
+## Model files
+
+`public/models/jay.glb` and `jay_lo.glb` are already compressed with `tools/optimize_glb.py` (quantised normals, UVs and skin weights, re-encoded texture). To shrink a new model the same way: `python3 tools/optimize_glb.py in.glb out.glb` (needs Python with Pillow and NumPy).

@@ -15,13 +15,33 @@ const seoPlugin = () => ({
   transformIndexHtml(html, ctx) {
     const file = (ctx.filename || '').replace(/\\/g, '/').split('/').pop();
     const pageUrl = SITE + (file === 'about.html' ? 'about' : '');
+    const isAbout = file === 'about.html';
+    const img = `${SITE}og-image.jpg`;
+    const alt = 'Temple Runner: a 3D endless runner game with Explorer Jay running through a jungle temple';
     const tags = [
       `<link rel="canonical" href="${pageUrl}" />`,
+      `<link rel="alternate" hreflang="en" href="${pageUrl}" />`,
+      `<link rel="alternate" hreflang="x-default" href="${pageUrl}" />`,
       `<meta property="og:url" content="${pageUrl}" />`,
-      `<meta property="og:image" content="${SITE}og-image.jpg" />`,
-      `<meta name="twitter:image" content="${SITE}og-image.jpg" />`,
+      `<meta property="og:image" content="${img}" />`,
+      `<meta property="og:image:secure_url" content="${img}" />`,
+      `<meta property="og:image:type" content="image/jpeg" />`,
+      `<meta property="og:image:width" content="1200" />`,
+      `<meta property="og:image:height" content="630" />`,
+      `<meta property="og:image:alt" content="${alt}" />`,
+      `<meta name="twitter:image" content="${img}" />`,
+      `<meta name="twitter:image:alt" content="${alt}" />`,
+      `<link rel="image_src" href="${img}" />`,
     ].join('\n  ');
-    return html.replace('<!--SEO_URLS-->', tags);
+    // one connected schema.org graph per page: the site, the page, who made it and (on About) the breadcrumb trail
+    const graph = [
+      { '@type': 'WebSite', '@id': `${SITE}#website`, url: SITE, name: 'Temple Runner', alternateName: ['Temple Runner Online', 'Temple Runner free browser game'], inLanguage: 'en', publisher: { '@id': `${SITE}#author` } },
+      { '@type': 'Person', '@id': `${SITE}#author`, name: 'Jeswin Jose', url: 'https://www.jeswinjose.online' },
+      { '@type': isAbout ? 'AboutPage' : 'WebPage', '@id': `${pageUrl}#webpage`, url: pageUrl, name: isAbout ? 'How to Play Temple Runner' : 'Temple Runner: Free Online Endless Runner Game', isPartOf: { '@id': `${SITE}#website` }, primaryImageOfPage: { '@type': 'ImageObject', url: img, width: 1200, height: 630 }, inLanguage: 'en' },
+    ];
+    if (isAbout) graph.push({ '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Play Temple Runner', item: SITE }, { '@type': 'ListItem', position: 2, name: 'How to play', item: pageUrl }] });
+    const schema = `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>`;
+    return html.replace('<!--SEO_URLS-->', tags).replace('<!--SEO_SCHEMA-->', schema);
   },
 });
 
