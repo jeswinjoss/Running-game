@@ -8,6 +8,15 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.14.0',
+    date: '2026-12-13',
+    title: 'A fresher menu',
+    items: [
+      { tag: 'new', text: 'New colourful menu icons and a clearer menu layout.' },
+      { tag: 'better', text: 'Bigger buttons, swipe down to close on phones, Esc steps back one screen, and a tidier How to play page.' },
+    ],
+  },
+  {
     version: '4.13.0',
     date: '2026-12-13',
     title: 'Living nature',
