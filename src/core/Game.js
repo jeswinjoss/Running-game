@@ -119,6 +119,18 @@ export class Game {
     // Ancient Kingdom hidden traps: they wake up (telegraph) as the runner approaches, then become dangerous
     this.spawner.obstacles.onReveal = (o) => this._trapReveal(o);
     this.spawner.obstacles.onArm = (o) => this._trapArm(o);
+    // crusher slabs thud as they land; storms in the Lost Jungle rumble with thunder
+    this.spawner.obstacles.onSlam = (o) => {
+      const g = o.group.position;
+      this.sfx.spikes();
+      this.cameraRig.shake(0.08);
+      this.particles.burst(g.x, 0.2, g.z, 0xd9ccaa, 8, 2.5, 0.5, -2, 0.3);
+    };
+    this.env.ambience.onThunder = () => {
+      if (this.state !== 'running') return;
+      this.sfx.rumble();
+      this.cameraRig.shake(0.12);
+    };
   }
 
   /** One control press: lane change / jump. dir: -1 left, 1 right, 0 up. */
@@ -249,6 +261,7 @@ export class Game {
     if (this.world) this._setWorld(0, true);
     this.world = 0;
     this.spawner.reset();
+    this.env.ambience.reset();
     this.player.reset();
     this.particles.clear();
     this.cameraRig.snap(0);

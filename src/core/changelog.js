@@ -8,6 +8,18 @@
  */
 export const CHANGELOG = [
   {
+    version: '4.21.0',
+    date: '2026-12-18',
+    title: 'Living worlds & new traps',
+    items: [
+      { tag: 'new', text: 'Livelier scenery: tall cliff walls frame the track, leaves drift through the Lost Jungle, sparkles rise in the Aurora Realm and embers float in the Ancient Kingdom, with low mist over the ground and shimmering aurora ribbons on the horizon.' },
+      { tag: 'new', text: 'Thunderstorms roll through the Lost Jungle now and then: rain, darker skies, lightning flashes and a rumble of thunder.' },
+      { tag: 'new', text: 'Six new traps in every world: pits and wide chasms to jump, a swinging mace to dodge, a boulder that rolls at you (listen for the rumble), and slamming crushers that you can time or avoid. The Aurora Realm adds a blinking laser gate.' },
+      { tag: 'better', text: 'New traps arrive gradually in the jungle, so early runs stay friendly, and the Gauntlet is now packed with them. There is always a way through.' },
+      { tag: 'better', text: 'Smoother: scenery far from the runner no longer takes part in the shadow pass, and the new effects run on the graphics chip in just a few draw calls.' },
+    ],
+  },
+  {
     version: '4.14.0',
     date: '2026-12-13',
     title: 'A fresher menu',
