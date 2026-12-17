@@ -20,6 +20,10 @@ const ANCIENT_GROUND = ['bush', 'fern', 'stone-wall', 'toadstool-cluster'];
 const GLOW_TINTS = [0x5ff0d8, 0xff7ad9, 0xffc24a, 0x7aa8ff];
 const CRYSTAL_TINTS = [0x5ff0ff, 0xff7ad9, 0xa78bff, 0x7affc8, 0xffc27a];
 const ISLAND_TINTS = [0x5a4a9a, 0x6a5ab0, 0x4a3a88];
+// tall rock walls far to each side give the track a valley / canyon feel
+const CLIFF_J = [0x3f6a4a, 0x35583e, 0x4a7a52];
+const CLIFF_A = [0x3a2a7a, 0x4a3a9a, 0x2a1f5a];
+const CLIFF_K = [0x6a604a, 0x5a5240, 0x4a5a3a];
 
 /**
  * One reusable chunk of track, in either world.
@@ -36,7 +40,9 @@ export class TrackSegment {
     this.jungle = new THREE.Group();
     this.fantasy = new THREE.Group();
     this.kingdom = new THREE.Group();
+    this._casters = [];   // meshes that cast shadows: switched off while the segment is outside the shadow camera
     this._buildPath();
+    this.cliff = this._inst(this.group, shared.geo.rock, shared.mat.cliff, 6, { colors: true });
     this._buildJungle();
     this._buildFantasy();
     this._buildKingdom();
@@ -54,6 +60,7 @@ export class TrackSegment {
     this.curbs = new THREE.Mesh(geo.curbs, mat.moss);
     this.curbs.castShadow = true;
     this.curbs.receiveShadow = true;
+    this._casters.push(this.curbs);
     // sits just under the path and overlaps its neighbours: where two segments meet by a float-rounding hair, this shows
     // instead of the sky / fog, which used to flash as thin bright lines running across the track
     this.seam = new THREE.Mesh(geo.seam, mat.stone);
@@ -64,6 +71,7 @@ export class TrackSegment {
     const mesh = new THREE.InstancedMesh(geometry, material, count);
     mesh.frustumCulled = false;
     mesh.castShadow = shadow;
+    if (shadow) this._casters.push(mesh);
     mesh.receiveShadow = false;
     if (colors) mesh.setColorAt(0, _c.set(0xffffff));
     parent.add(mesh);
@@ -167,8 +175,31 @@ export class TrackSegment {
     }
   }
 
+  /** Only the segments near the runner are inside the sun's shadow camera: the others skip the shadow pass. */
+  setShadow(on) {
+    if (this._sh === on) return;
+    this._sh = on;
+    for (const m of this._casters) m.castShadow = on;
+  }
+
+  _dressCliffs() {
+    const L = TRACK.segmentLength, edge = TRACK.pathWidth / 2, r = Math.random, I = this.cliff;
+    const pal = this.world === 2 ? CLIFF_K : this.world ? CLIFF_A : CLIFF_J;
+    let i = 0;
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < 3; k++) {
+        const sx = 5 + r() * 4, sy = 9 + r() * (this.world ? 16 : 10), sz = 6 + r() * 4;
+        I.setMatrixAt(i, this._setTRS(side * (edge + 13 + r() * 9), sy * 0.45, ((k + 0.3 + r() * 0.4) / 3 - 0.5) * L, sx, sy, sz, r() * 3, 0, (r() - 0.5) * 0.15));
+        this._tint(I, i, pal);
+        i++;
+      }
+    }
+    this._flush({ cliff: I });
+  }
+
   /** Re-scatter decoration for the active world. No allocations. */
   randomize() {
+    this._dressCliffs();
     if (this.world === 2) this._dressKingdom(); else if (this.world === 1) this._dressFantasy(); else this._dressJungle();
   }
 
@@ -352,6 +383,7 @@ export class TrackSegment {
   }
 
   dispose() {
+    this.cliff.dispose();
     this.jungleNature.dispose();
     this.kingdomNature.dispose();
     for (const key in this.kInst) this.kInst[key].dispose();

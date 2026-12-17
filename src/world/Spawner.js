@@ -73,8 +73,10 @@ export class Spawner {
     let extra = 0;
     let roll = Math.random();
     let pattern;
+    const fresh = special === 'rush' ? null : this._freshTrap(distance, special);
 
-    if (special === 'rush') {
+    if (fresh) pattern = fresh;
+    else if (special === 'rush') {
       // Coin Rush: almost nothing to dodge, lots of coins to chase (snakes, walls and arcs)
       if (roll < 0.34) pattern = 'rushSnake';
       else if (roll < 0.6) pattern = 'rushWall';
@@ -218,6 +220,52 @@ export class Spawner {
         extra = 6;
         break;
       }
+      case 'pit': {
+        // a hole in one lane: jump it, grabbing the coins that arc over it
+        const lane = pick(LANES);
+        this.obstacles.spawn('pit', lane, z);
+        this._coinArc(lane, z, 6);
+        this._coinLine(pick(LANES.filter((l) => l !== lane)), z, 3);
+        extra = 2;
+        break;
+      }
+      case 'chasm': {
+        // the whole path is cut: one big jump
+        this.obstacles.spawn('chasm', 0, z);
+        this._coinArc(0, z, 8);
+        extra = 4;
+        break;
+      }
+      case 'swing': {
+        // a swinging mace sweeps across the lanes: be where it is not
+        this.obstacles.spawn('sweep', 0, z);
+        this._coinLine(pick(LANES), z - 6, 4);
+        extra = 5;
+        break;
+      }
+      case 'boulder': {
+        // a boulder rolls down one lane faster than the world moves; the rumble gives you warning
+        const lane = pick(LANES);
+        this.obstacles.spawn('boulder', lane, z);
+        this._coinLine(pick(LANES.filter((l) => l !== lane)), z + 2, 4);
+        extra = 10;
+        break;
+      }
+      case 'stomp': {
+        // three crushers slamming out of step: at any moment at least two lanes are open
+        const phases = [0, 0.33, 0.67].sort(() => Math.random() - 0.5);
+        LANES.forEach((l, i) => this.obstacles.spawn('crusher', l, z, { phase: phases[i] }));
+        this._coinLine(pick(LANES), z - 7, 4);
+        extra = 8;
+        break;
+      }
+      case 'laser': {
+        // Aurora Realm: a blinking laser across the path, jump it while it is on
+        this.obstacles.spawn('laser', 0, z);
+        this._coinArc(0, z, 7);
+        extra = 5;
+        break;
+      }
       default: { // 'slalom': staggered blockers that force quick lane changes
         let lane = pick(LANES);
         for (let i = 0; i < 3; i++) {
@@ -239,6 +287,24 @@ export class Spawner {
       this.powerups.spawn(kind, pick(LANES) * LANE_WIDTH, z - 14);
     }
     return extra;
+  }
+
+  /**
+   * The newer traps (TrapSet.js). They mix into the normal patterns: rarely at first in the jungle, one by one as the
+   * run goes on (pit, mace, boulder, crushers, chasm), and from the start in the later worlds. A Gauntlet uses more of them.
+   */
+  _freshTrap(distance, special) {
+    const w = this.world;
+    const p = (w === 0 ? Math.min(0.34, Math.max(0, (distance - 100) / 1400)) : 0.36) + (special === 'gauntlet' ? 0.25 : 0);
+    if (Math.random() >= p) return null;
+    const list = [];
+    if (w || distance > 100) list.push('pit');
+    if (w || distance > 280) list.push('swing');
+    if (w || distance > 480) list.push('boulder');
+    if (w || distance > 700) list.push('stomp');
+    if (w || distance > 900) list.push('chasm');
+    if (w === 1) list.push('laser', 'laser');
+    return list.length ? pick(list) : null;
   }
 
   _coinLine(lane, startZ, count) {

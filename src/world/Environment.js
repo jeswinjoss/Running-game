@@ -9,6 +9,7 @@ import {
 } from '../core/gfx.js';
 import { createNatureMaterial } from './Nature.js';
 import { TrackSegment } from './TrackSegment.js';
+import { Ambience } from './Ambience.js';
 
 /**
  * Lighting, sky, fog and the endless recycled track.
@@ -53,6 +54,11 @@ export class Environment {
 
     this.fireflies = createFireflies(this.glowTex, { count: 110, spread: [34, 7, 110], center: [0, 3.2, -55], size: 0.42 });
     this.scene.add(this.fireflies.points);
+
+    // drifting leaves / sparkles / embers, ground mist, thunderstorms and aurora ribbons (see Ambience.js)
+    const small = DEVICE.mobile || DEVICE.lowEnd;
+    this.ambience = new Ambience(this.scene, { count: small ? 80 : 160, rain: small ? 150 : 300, mist: !DEVICE.lowEnd });
+    this._hemiBase = 0.85; this._sunBase = 2.2; this._night = 0;
   }
 
   _setupLights() {
@@ -266,6 +272,7 @@ export class Environment {
         bark: m({ color: 0x5a3d26, flatShading: true }),
         leaf: m({ color: 0xffffff, flatShading: true }),
         rock: m({ color: 0xffffff, flatShading: true }),
+        cliff: m({ color: 0xffffff, flatShading: true, roughness: 1 }),
         stem: m({ color: 0xe8e0c8 }),
         ruin: m({ color: 0xb3a98a, flatShading: true, map: obstacleTex, bumpMap: obstacleBump, bumpScale: 1.2 }),
         glowCap,
@@ -309,7 +316,10 @@ export class Environment {
     this.hemi.color.copy(p.hemiSky); this.hemi.groundColor.copy(p.hemiGround); this.hemi.intensity = p.hemiI;
     this.sun.color.copy(p.sun); this.sun.intensity = p.sunI;
     this.exposure = p.expo;
+    this._hemiBase = p.hemiI; this._sunBase = p.sunI;   // update() layers storm dimming and lightning on top of these
     const night = p.stars;
+    this._night = night;
+    this.ambience.setNight(night);
     this.shared.glowCap.color.setScalar(0.45 + night * 0.85);
     this.shared.mat.glowLine.color.setScalar(0.7 + night * 0.3);
     this.fireflies.material.opacity = 0.35 + night * 0.65;
@@ -327,12 +337,13 @@ export class Environment {
     this.backdropAurora.visible = w === 1;
     this.backdropKingdom.visible = w === 2;
     this.fireflies.material.color.set(w === 2 ? 0xffd070 : w ? 0xc8a8ff : 0xd9ff8a);
+    this.ambience.setWorld(w);
     this._lastPhaseT = -1;
     this.applyPhase(0);
   }
 
   setShadows(on) { this.sun.castShadow = on; }
-  setEffects(on) { this._effects = on; this.fireflies.setVisible(on); if (!on) this.rays.group.visible = false; this._lastPhaseT = -1; }
+  setEffects(on) { this._effects = on; this.ambience.setEffects(on); this.fireflies.setVisible(on); if (!on) this.rays.group.visible = false; this._lastPhaseT = -1; }
 
   /**
    * @param travel   metres the world scrolls this frame
@@ -344,12 +355,18 @@ export class Environment {
     const total = L * TRACK.segmentCount;
     for (const seg of this.segments) {
       seg.group.position.z += travel;
+      seg.setShadow(Math.abs(seg.group.position.z) < 48);   // the sun's shadow camera only sees about +-22 m
       if (seg.group.position.z > L * 1.5) {
         seg.group.position.z -= total;
         seg.randomize();
       }
     }
     this.applyPhase((((distance - this._phaseBase) / PHASE_LENGTH) % 1 + 1) % 1);
+    const A = this.ambience.update(dt, travel);
+    // storms dim the light and lightning flashes it (applyPhase only stores the base values)
+    this.hemi.intensity = this._hemiBase * (1 - 0.25 * A.storm) + A.flash * 2.4;
+    this.sun.intensity = this._sunBase * (1 - 0.42 * A.storm) + A.flash * 1.2;
+    if (this._effects !== false) this.rays.group.visible = this._night < 0.7 && A.storm < 0.3;
     this.rays.update(this.time, this._rayIntensity ?? 1);
     this.sky.update(this.time);
     if (this.world === 2) {   // torch flames and treasure glints flicker
@@ -366,6 +383,7 @@ export class Environment {
     this.sky.dispose();
     this.rays.dispose();
     this.fireflies.dispose();
+    this.ambience.dispose();
     this._owned.forEach((o) => o.dispose());
   }
 }
