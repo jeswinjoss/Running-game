@@ -17,15 +17,19 @@ import { LANE_WIDTH, PLAYER, SPAWN, TRAP } from '../core/constants.js';
  *  - 'fire'   : jets of flame burst out of a floor grate in one lane -> change lanes
  *  - 'spikes' : spikes shoot out of the floor in one lane            -> jump
  *  - 'flood'  : a flood surges across ALL lanes                      -> jump
+ *
+ * Every world also has the extra traps of TrapSet.js: pit, chasm, sweep (swinging mace), boulder (rolls at you),
+ * crusher (rhythmic slam) and, in the Aurora Realm, laser.
  */
 import { dressKingdom, tickTrapFx, resetTrapFx } from '../world/TrapFx.js';
+import { extraParts, animateExtra, pulseExtra, EXTRA_HALF, EXTRA_ALL, EXTRA_NO_NEAR, ROLL_SPEED, SWEEP } from './TrapSet.js';
 
 const HALF_DEPTH = 0.55; // collision half-depth along z (obstacle + player body)
 const W = LANE_WIDTH - 0.3;
 const HIDDEN = new Set(['fire', 'spikes', 'flood']);
 const RISE_DEPTH = 4.2;   // metres below the floor an obstacle starts at
 const RISE_DIST = 16;     // metres it travels while rising
-const NO_NEAR = new Set(['blocker', 'fire']);   // nothing to "clear" in the air, so no close-call bonus
+const NO_NEAR = new Set(['blocker', 'fire', ...EXTRA_NO_NEAR]);   // nothing to "clear" in the air, so no close-call bonus
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export class ObstaclePool {
@@ -39,11 +43,13 @@ export class ObstaclePool {
     this._kingdom = null;
     this.onReveal = null;   // (obstacle) => void  a hidden trap woke up (telegraph begins)
     this.onArm = null;      // (obstacle) => void  a hidden trap became dangerous
+    this.onSlam = null;     // (obstacle) => void  a crusher slab just landed close to the runner
     this.time = 0;
     for (let i = 0; i < SPAWN.obstaclePoolSize; i++) {
       const item = {
         group: new THREE.Group(), cache: [null, null, null], parts: null, type: null, lane: 0, all: false, active: false, resolved: false,
         half: HALF_DEPTH, hidden: false, state: 0, stateT: 0,
+        ph: 0, on: true, bx: 0, warned: false, slam: false, was: false,
       };
       item.group.visible = false;
       this.items.push(item);
@@ -118,7 +124,7 @@ export class ObstaclePool {
     blocker.add(mesh(geo.blockRuneH, mat.red, 0, 2.2, 0.37, false));
     blocker.add(mesh(geo.blockRuneH, mat.red, 0, 1.0, 0.37, false));
 
-    return { barrier, beam, blocker };
+    return { barrier, beam, blocker, ...extraParts(this, 0, this.mat.stone, this.mat.dark) };
   }
 
   /* --------------------------- Aurora Realm --------------------------- */
@@ -205,7 +211,7 @@ export class ObstaclePool {
     wave.add(mesh(geo.ribbon, mat.ribbon, 0, 0.55, 0, false));
     for (let i = -2; i <= 2; i++) wave.add(mesh(geo.orb, i % 2 ? mat.magenta : mat.energy, i * 1.35, 0.9, 0, false));
 
-    return { barrier, beam, blocker, wave };
+    return { barrier, beam, blocker, wave, ...extraParts(this, 1, mat.obsidian, mat.obsidian) };
   }
 
   /* --------------------------- Ancient Kingdom --------------------------- */
@@ -352,6 +358,7 @@ export class ObstaclePool {
 
     const parts = { barrier, beam, blocker, fire, spikes, flood };
     dressKingdom(this, parts);
+    Object.assign(parts, extraParts(this, 2, sand, mat.dark));   // after dressing: no scattered masonry around these
     return parts;
   }
 
@@ -426,12 +433,14 @@ export class ObstaclePool {
     }
   }
 
-  spawn(type, lane, z) {
+  spawn(type, lane, z, opts) {
     const it = this.items.find((o) => !o.active);
     if (!it) return null;
-    it.all = type === 'wave' || type === 'flood';
+    it.all = type === 'wave' || type === 'flood' || EXTRA_ALL.has(type);
+    it.ph = opts?.phase ?? Math.random();
+    it.on = true; it.bx = 0; it.warned = false; it.slam = false; it.was = false;
     it.hidden = this.theme === 2 && HIDDEN.has(type);
-    it.half = type === 'flood' ? TRAP.floodHalfDepth : HALF_DEPTH;
+    it.half = type === 'flood' ? TRAP.floodHalfDepth : EXTRA_HALF[type] ?? HALF_DEPTH;
     it.state = 0; it.stateT = 0;
     it.group.position.set(it.all ? 0 : lane * LANE_WIDTH, -RISE_DEPTH, z);   // starts buried, rises as it comes into view (no pop-in)
     it.spawnZ = z;
@@ -448,9 +457,17 @@ export class ObstaclePool {
   addTo(scene) { this.items.forEach((o) => scene.add(o.group)); }
 
   _isSafe(o, player) {
-    if (o.type === 'barrier' || o.type === 'wave' || o.type === 'spikes' || o.type === 'flood') return player.height > PLAYER.jumpClearHeight;
+    if (o.type === 'barrier' || o.type === 'wave' || o.type === 'spikes' || o.type === 'flood' || o.type === 'pit' || o.type === 'chasm' || o.type === 'laser') return player.height > PLAYER.jumpClearHeight;
     if (o.type === 'beam') return player.sliding && player.grounded;
     return false; // blockers have no safe action in their lane
+  }
+
+  /** Does this obstacle hurt the runner at the moment it crosses them? (rhythm traps only while they are "on"; the mace by position) */
+  _lethal(o, player) {
+    if (o.hidden && o.state !== 2) return false;
+    if (o.type === 'sweep') return Math.abs(o.bx - player.position.x) < SWEEP.hitHalf;
+    if ((o.type === 'crusher' || o.type === 'laser') && !o.on) return false;
+    return !this._isSafe(o, player);
   }
 
   /**
@@ -461,11 +478,12 @@ export class ObstaclePool {
   update(distance, player, ignoreHits = false, dt = 0, speed = 14) {
     let hit = null, near = 0;
     this.time += dt;
+    pulseExtra(this, this.time);
     const reveal = clamp(speed * TRAP.revealPerSpeed, TRAP.revealMin, TRAP.revealMax);
     for (const o of this.items) {
       if (!o.active) continue;
       const prevZ = o.group.position.z;
-      const z = prevZ + distance;
+      const z = prevZ + distance + (o.type === 'boulder' ? ROLL_SPEED * dt : 0);   // a boulder rolls faster than the world scrolls
       o.group.position.z = z;
       if (o.group.position.y < 0) {
         const k = clamp((z - o.spawnZ) / RISE_DIST, 0, 1);
@@ -483,12 +501,18 @@ export class ObstaclePool {
         if (o.state > 0) { this._animateHidden(o); tickTrapFx(o, this.time, this.fxOn !== false); }
       }
 
+      if (o.type === 'sweep' || o.type === 'boulder' || o.type === 'crusher' || o.type === 'laser') {
+        animateExtra(o, this.time, z - prevZ);
+        if (o.type === 'boulder' && !o.warned && z > -58) { o.warned = true; this.onReveal?.(o); }   // rumble: it is coming
+        if (o.slam) { o.slam = false; if (z > -34) this.onSlam?.(o); }
+      }
+
       if (this.theme === 2 && o.type === 'blocker') this._kingdom.mat.redEye.color.setRGB(0.75 + 0.25 * Math.sin(this.time * 5), 0.04, 0.02);
 
       if (!o.resolved && (o.all || o.lane === player.lane)) {
         const H = o.half;
         if (z > -H && prevZ < H) {
-          if ((!o.hidden || o.state === 2) && !this._isSafe(o, player)) {
+          if (this._lethal(o, player)) {
             o.resolved = true;               // (also while invulnerable, so it is never counted as a "close call")
             if (!ignoreHits) hit = o;
           }
