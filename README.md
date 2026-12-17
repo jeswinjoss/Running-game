@@ -18,6 +18,11 @@ npm run build    # production build in dist/
 - `src/world/*` – instanced track, sky / day-night cycle, spawner.
 - `src/main.js` + `index.html` + `src/style.css` – HUD, gear drawer, screens.
 
+## Surroundings and traps (v4.21.0)
+- `src/world/Ambience.js` - drifting leaves / sparkles / embers (one Points draw), ground mist, jungle thunderstorms (rain + lightning, the lights are layered on top of the day cycle in `Environment.update`), aurora ribbons. Tweak counts in `Environment._setupAtmosphere`, storm timing in `Ambience.update`.
+- `src/entities/TrapSet.js` - pit, chasm, sweep (mace), boulder, crusher and the Aurora-only laser; looks per world in `PAL` / `extraParts`, timings in `SWEEP`, `CRUSH`, `LASER`, `ROLL_SPEED`. `Spawner._freshTrap` decides when each type may appear (patterns `pit`, `chasm`, `swing`, `boulder`, `stomp`, `laser`).
+- `TrackSegment.setShadow` switches shadow casting off for segments outside the sun's shadow camera.
+
 ## Music
 The score is generated live with WebAudio (`src/core/Music.js`), so there is nothing to download.
 To use your own track instead: put an mp3/ogg in `public/audio/` and set `MUSIC.file = 'audio/theme.mp3'` in
