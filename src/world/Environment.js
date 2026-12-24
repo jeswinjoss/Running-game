@@ -70,7 +70,7 @@ export class Environment {
     sun.target.position.set(0, 0, -6);
     sun.castShadow = true;
     const small = DEVICE.mobile || DEVICE.lowEnd;
-    sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);   // crisper shadow edges on desktop
+    sun.shadow.mapSize.set(small ? 1024 : 1536, small ? 1024 : 1536);   // crisper shadow edges on desktop
     sun.shadow.radius = 2.5;
     const c = sun.shadow.camera;
     c.left = -16; c.right = 16; c.top = 22; c.bottom = -22;
