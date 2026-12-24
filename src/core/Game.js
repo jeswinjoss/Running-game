@@ -12,6 +12,8 @@ import { POWERUP_KINDS } from '../entities/Powerups.js';
 import { Environment } from '../world/Environment.js';
 import { Spawner } from '../world/Spawner.js';
 import { RUN, SCORE, POWERUP, COMBO, MILESTONE_STEP, WORLDS, PORTAL_TIME, LEVEL } from './constants.js';
+import { Turns } from '../world/Turns.js';
+import { TURN } from './constants.js';
 import { natureReady } from '../world/Nature.js';
 
 const DEATH_TIME = 0.9; // seconds of slow-motion tumble before the Game over screen
@@ -51,6 +53,7 @@ export class Game {
 
     this.env = new Environment(this.scene);
     this.spawner = new Spawner(this.scene, this.env.shared, this.env.glowTex);
+    this.turns = new Turns(this.scene, this.env.shared.tex.stoneObstacle);
     this.player = new Player();
     this.scene.add(this.player.group);
     this.cameraRig = new CameraRig(this.camera);
@@ -136,6 +139,7 @@ export class Game {
   /** One control press: lane change / jump. dir: -1 left, 1 right, 0 up. */
   _control(dir) {
     if (this.state !== 'running') return;
+    if (dir && this.turns.press(dir)) return;
     if (dir < 0) this.player.moveLeft();
     else if (dir > 0) this.player.moveRight();
     else this.player.jump();
@@ -162,7 +166,7 @@ export class Game {
     this.quality = mode;
     this._tier = 0;   // performance ladder: 0 normal, 1 = the device could not hold 30+ fps even at the lowest resolution: decorative effects off
     const dpr = window.devicePixelRatio || 1;
-    this.maxPR = mode === 'low' ? 1 : mode === 'high' ? Math.min(dpr, 2) : Math.min(dpr, this.lowEnd ? 1.25 : this.isMobile ? 1.5 : 2);
+    this.maxPR = mode === 'low' ? 1 : mode === 'high' ? Math.min(dpr, 2) : Math.min(dpr, this.lowEnd ? 1.25 : 1.5);
     this.resScale = mode === 'auto' && this.lowEnd ? 0.85 : 1;   // weak devices start a notch lower instead of stuttering first
     this.env.setShadows(mode !== 'low');
     this.env.setEffects(mode !== 'low');
@@ -261,6 +265,7 @@ export class Game {
     if (this.world) this._setWorld(0, true);
     this.world = 0;
     this.spawner.reset();
+    this.turns.reset();
     this.env.ambience.reset();
     this.player.reset();
     this.particles.clear();
@@ -366,6 +371,13 @@ export class Game {
       this.cameraRig.shake(0.4);
       this.cameraRig.kick(4);
     }
+  }
+
+  _takeTurn() {
+    this.cameraRig.turn(this.turns.dir);
+    this.turns.finish(this.spawner);
+    this.particles.clear();
+    this.sfx.lane();
   }
 
   /** Score threshold reached: start the portal. The world swaps while the flash hides the screen. */
@@ -510,7 +522,7 @@ export class Game {
     // Changing the resolution is visible (the picture softens / sharpens), so it needs a sustained slow period
     // (3 s in a row) to go down and a long sustained fast one (12 s) to go back up, and the up step is small.
     // The old 1-second trigger flip-flopped between two sizes, which looked like the screen pulsing.
-    pf.low = fps < 40 ? pf.low + 1 : 0;
+    pf.low = fps < 45 ? pf.low + 1 : 0;
     pf.high = fps > 58 ? pf.high + 1 : 0;
     if (pf.low >= 3 && this.resScale > 0.65 && now - pf.lastAdapt > 4000) {
       this.resScale = Math.max(0.65, this.resScale * 0.85);
@@ -614,6 +626,15 @@ export class Game {
         }
       }
 
+      const turn = this.turns.update(travel, this.world === 2 && this.scoreF >= TURN.score, this.spawner);
+      if (turn === 'call') { this._evt('turn', this.turns.dir); this.sfx.rumble(); }
+      else if (turn === 'turn') this._takeTurn();
+      else if (turn === 'miss') {
+        if (fx.shield) { this._shieldSave(null, this.player.position); this._takeTurn(); }
+        else if (fx.invuln > 0) this._takeTurn();
+        else this._die();
+      }
+
       const { hit, near } = this.spawner.update(dt, travel, this.player, {
         speedRatio, speed: this.speed, distance: this.distance, magnet: fx.magnet > 0, ignoreHits: fx.invuln > 0 || this.portal > 0,
         special: this.special, level: this.level,
@@ -654,6 +675,7 @@ export class Game {
         this._emitFx();
       }
     } else if (dying) {
+      this.turns.group.position.z += travel;
       this.deathTimer += dt;
       if (this.deathTimer >= DEATH_TIME) {
         this.state = 'gameover';
@@ -681,6 +703,7 @@ export class Game {
     this.input.dispose();
     this.player.dispose();
     this.spawner.dispose();
+    this.turns.dispose();
     this.particles.dispose();
     this.lobby.dispose();
     this.env.dispose();

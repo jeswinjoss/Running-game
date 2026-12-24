@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+const UP = new THREE.Vector3(0, 1, 0);
+
 /** Smooth third-person chase camera with screen-shake and a speed-driven FOV. */
 export class CameraRig {
   constructor(camera) {
@@ -12,6 +14,7 @@ export class CameraRig {
     this._targetLook = new THREE.Vector3();
     this.baseFov = 62;
     this.trauma = 0;      // 0..1, shake strength (squared for a nicer falloff)
+    this.yaw = 0;         // corner swing, eases back to 0
     this.fovKick = 0;     // extra degrees that decay back to 0
     this.time = 0;
     this.snap(0);
@@ -24,7 +27,10 @@ export class CameraRig {
     this.camera.lookAt(this.look);
     this.trauma = 0;
     this.fovKick = 0;
+    this.yaw = 0;
   }
+
+  turn(dir) { this.yaw = dir * Math.PI / 2; }
 
   shake(amount = 0.5) { this.trauma = Math.min(1, this.trauma + amount); }
   kick(deg = 4) { this.fovKick = Math.min(10, this.fovKick + deg); }
@@ -46,6 +52,12 @@ export class CameraRig {
       this.trauma = Math.max(0, this.trauma - dt * 1.7);
     }
     this.camera.lookAt(this.look);
+    if (this.yaw) {
+      this.camera.position.applyAxisAngle(UP, this.yaw);
+      this.camera.rotateOnWorldAxis(UP, this.yaw);
+      this.yaw *= Math.exp(-9 * dt);
+      if (Math.abs(this.yaw) < 0.002) this.yaw = 0;
+    }
 
     this.fovKick *= Math.exp(-5 * dt);
     const fov = this.baseFov + (speedRatio - 1) * 8 + this.fovKick;

@@ -70,6 +70,15 @@ export const LEVEL = {
   titles: ['Warm-up', 'Explorer', 'Trailblazer', 'Temple Runner', 'Relic Hunter', 'Daredevil', 'Guardian', 'Legend', 'Mythic', 'Immortal'],
 };
 
+/** Hard 90 degree corners in the Ancient Kingdom. */
+export const TURN = {
+  score: 40000,   // first corner once this score is reached
+  window: 16,     // metres before the corner where a swipe counts
+  clear: 40,      // metres without new spawns before a corner appears
+  minGap: 220,    // metres between corners ...
+  extraGap: 260,  // ... plus up to this much
+};
+
 export const MILESTONE_STEP = 250;   // metres between milestone bonuses
 export const PHASE_LENGTH = 1600;    // metres for one full day -> night -> day cycle
 export const APP_STORAGE_PREFIX = 'temple-runner';
