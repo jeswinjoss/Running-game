@@ -352,6 +352,7 @@ game.onEvent = (type, data) => {
   else if (type === 'combo-up') toast(`Combo x${data}`);
   else if (type === 'crash') music.setMode('lobby');   // the beat drops out as you crash
   else if (type === 'level') showLevelUp(data);
+  else if (type === 'turn') toast(data > 0 ? 'Turn right ▶' : '◀ Turn left');
   else if (type === 'portal-start') flashEl.classList.add('on');
   else if (type === 'portal-end') flashEl.classList.remove('on');
   else if (type === 'world') {
